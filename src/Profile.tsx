@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { art } from './lib/art'
 import { useSession } from './lib/auth'
@@ -83,8 +83,6 @@ export default function Profile() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link to="/" className="text-dex-lens">← Dex</Link>
-
       <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
         className="flex items-center gap-4 rounded-2xl border-4 bg-dex-panel p-5" style={{ borderColor: color }}>
         <Pokeball size={64} />

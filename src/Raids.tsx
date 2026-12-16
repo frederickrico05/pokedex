@@ -140,7 +140,6 @@ export default function Raids() {
   return (
     <div className="mx-auto max-w-2xl p-4">
       <header className="mb-4 flex items-center gap-3 border-b-4 border-dex-red pb-3">
-        <Link to="/" className="text-dex-lens">← Dex</Link>
         <h1 className="font-display text-sm">RAIDS & EVENTS</h1>
       </header>
       <div role="tablist" className="mb-4 inline-flex rounded-lg bg-dex-panel p-1">

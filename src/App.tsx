@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
 import { Splash } from './Pokeball'
+import Layout from './Layout'
 import Login from './Login'
 import Profile from './Profile'
 import Raids from './Raids'
@@ -13,7 +14,7 @@ import pokemon from './data/pokemon.json'
 import { TYPES, TYPE_COLOR } from './lib/types'
 import { useCollection } from './lib/useCollection'
 
-function Home() {
+export function Home() {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [missing, setMissing] = useState(false)
@@ -34,29 +35,21 @@ function Home() {
   const caught = Object.values(data).filter((f) => f.caught).length
 
   return (
-    <div className="mx-auto max-w-6xl p-4">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b-4 border-dex-red bg-dex-dark/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full border-4 border-white bg-dex-lens shadow-[0_0_16px_var(--color-dex-lens)]" />
-          <h1 className="font-display text-sm">POKÉDEX GO</h1>
-          <Link to="/raids" className="ml-auto text-sm text-dex-lens">Raids</Link>
-          <Link to="/types" className="text-sm text-dex-lens">Types</Link>
-          <Link to="/profile" className="rounded-full bg-dex-red px-3 py-1 text-sm font-bold">My profile</Link>
-          <span className="font-display text-xs text-dex-lens">
-            {caught}/{pokemon.length}
-          </span>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mx-auto max-w-6xl p-3">
+      <div className="sticky top-14 z-[5] -mx-3 mb-3 bg-dex-dark/95 px-3 py-2 backdrop-blur">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search Pokémon…"
-            className="min-w-0 flex-1 rounded-lg bg-dex-panel px-3 py-2 outline-none focus:ring-2 focus:ring-dex-lens"
+            aria-label="Search Pokémon"
+            className="col-span-2 min-w-0 flex-1 rounded-xl bg-dex-panel px-4 py-3 outline-none focus:ring-2 focus:ring-dex-lens"
           />
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="rounded-lg bg-dex-panel px-2 py-2 capitalize"
+            aria-label="Type"
+            className="rounded-xl bg-dex-panel px-3 py-2.5 capitalize"
           >
             <option value="">All types</option>
             {TYPES.map((t) => (
@@ -65,12 +58,19 @@ function Home() {
           </select>
           <button
             onClick={() => setMissing((m) => !m)}
-            className={`rounded-lg px-3 py-2 ${missing ? 'bg-dex-red' : 'bg-dex-panel'}`}
+            aria-pressed={missing}
+            className={`rounded-xl px-3 py-2.5 ${missing ? 'bg-dex-red' : 'bg-dex-panel'}`}
           >
             Missing only
           </button>
         </div>
-      </header>
+        <div className="mt-2 flex items-center gap-2">
+          <div className="h-1.5 flex-1 overflow-hidden rounded bg-dex-panel">
+            <div className="h-full bg-dex-lens" style={{ width: `${(caught / pokemon.length) * 100}%` }} />
+          </div>
+          <span className="font-display text-[10px] text-dex-lens">{caught}/{pokemon.length}</span>
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {list.map((p) => {
@@ -90,9 +90,9 @@ function Home() {
               />
               <Link to={`/pokemon/${p.id}`} className="block">
               <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
-              <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-28 w-28 object-contain" />
+              <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28" />
               <div className="mt-1 text-sm font-semibold capitalize">{p.name}</div>
-              <div className="mt-1 flex gap-1">
+              <div className="mt-1 flex flex-wrap gap-1">
                 {p.types.map((t) => (
                   <span
                     key={t}
@@ -127,10 +127,12 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth />}>
-        <Route path="/raids" element={<Raids />} />
-        <Route path="/types" element={<Types />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="*" element={<Home />} />
+        <Route element={<Layout />}>
+          <Route path="/raids" element={<Raids />} />
+          <Route path="/types" element={<Types />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="*" element={<Home />} />
+        </Route>
       </Route>
     </Routes>
   )

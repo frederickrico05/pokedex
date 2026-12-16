@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
-import { Link } from 'react-router-dom'
 import { getMatchups, group, multiplier } from './lib/matchups'
 import { TYPES, TYPE_COLOR } from './lib/types'
 import { TypeBadge } from './TypeBadge'
@@ -33,7 +32,6 @@ export default function Types() {
   return (
     <div className="mx-auto max-w-6xl p-4">
       <header className="mb-4 flex items-center gap-3 border-b-4 border-dex-red pb-3">
-        <Link to="/" className="text-dex-lens">← Dex</Link>
         <h1 className="font-display text-sm">TYPE CHART</h1>
       </header>
 

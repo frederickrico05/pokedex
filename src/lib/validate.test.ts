@@ -18,5 +18,6 @@ test('email', () => {
 test('otp', () => {
   expect(isOtp('123456')).toBe(true)
   expect(isOtp('12345')).toBe(false)
+  expect(isOtp('12345678')).toBe(false)
   expect(isOtp('12a456')).toBe(false)
 })

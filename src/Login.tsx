@@ -4,14 +4,13 @@ import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { Navigate } from 'react-router-dom'
 import { useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
-import { PASSWORD_RULES, isEmail, isOtp, normalizeEmail, passwordOk } from './lib/validate'
+import { OTP_LEN, PASSWORD_RULES, isEmail, isOtp, normalizeEmail, passwordOk } from './lib/validate'
 import { OtpInput } from './OtpInput'
 import { Pokeball } from './Pokeball'
 
 type Mode = 'in' | 'up' | 'otp'
 const SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined
 const COOLDOWN = 60
-const OTP_LEN = 6
 
 export default function Login() {
   const session = useSession()
@@ -45,7 +44,7 @@ export default function Login() {
   const em = normalizeEmail(email)
   const captchaOk = !SITEKEY || !!token
   const valid =
-    mode === 'otp' ? isOtp(code) && code.length === OTP_LEN
+    mode === 'otp' ? isOtp(code)
     : isEmail(em) && captchaOk && (mode === 'in' ? password.length > 0 : passwordOk(password) && password === confirm)
 
   const fail = (text: string) => { setMsg({ ok: false, text }); setShake((n) => n + 1) }

@@ -1,7 +1,9 @@
 import { motion } from 'motion/react'
 import { Link, useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
+import SpringCheck from './components/SpringCheck'
 import { art } from './lib/art'
+import type { Flags } from './lib/useCollection'
 import { attack, byId, evolution, forms, moveName } from './lib/go'
 import { getMatchups, group } from './lib/matchups'
 import { TypeBadge as Badge } from './TypeBadge'
@@ -16,7 +18,9 @@ function stages(dex: number) {
   return out
 }
 
-export default function Detail({ id }: { id: number }) {
+export default function Detail({
+  id, flags, toggle,
+}: { id: number; flags: Flags; toggle: (id: number, f: keyof Flags) => void }) {
   const nav = useNavigate()
   const p = pokemon.find((x) => x.id === id)
   if (!p) return null
@@ -48,6 +52,18 @@ export default function Detail({ id }: { id: number }) {
         />
         <h2 className="text-center text-2xl font-bold capitalize">{p.name}</h2>
         <div className="mt-1 flex justify-center gap-1">{p.types.map((t) => <Badge key={t} t={t} />)}</div>
+
+        <div className="mt-4 flex gap-2">
+          {(['caught', 'shiny'] as const).map((f) => (
+            <div key={f} className="flex flex-1 justify-center rounded-lg bg-dex-dark">
+              <SpringCheck
+                label={f === 'caught' ? 'Caught' : 'Shiny'} strike="none" fontSize={14} boxSize={24} boxRadius={12}
+                fillColor={f === 'caught' ? '#e3350d' : '#f7d02c'} checkColor={f === 'caught' ? '#ffffff' : '#111111'}
+                doneOpacity={1} checked={!!flags[f]} onChange={() => toggle(p.id, f)}
+              />
+            </div>
+          ))}
+        </div>
 
         {form ? (
           <>

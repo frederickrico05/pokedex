@@ -30,3 +30,23 @@ self.addEventListener('fetch', (e) => {
           caches.match(request).then((hit) => hit ?? (request.mode === 'navigate' ? caches.match('/') : Response.error()))),
   )
 })
+
+// Reminders arrive without a payload; look up what starts soon.
+const SOON = ['raid-battles', 'raid-hour', 'raid-day', 'community-day']
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let names = []
+  try {
+    const events = await (await fetch(`${DATA}bigfoott/ScrapedDuck/data/events.min.json`)).json()
+    const now = Date.now()
+    names = events.filter((x) => SOON.includes(x.eventType) && x.start)
+      .filter((x) => { const d = Date.parse(x.start) - now; return d > -15 * 60000 && d <= 75 * 60000 })
+      .map((x) => x.name)
+  } catch {}
+  await self.registration.showNotification('Pokémon GO: starting soon', {
+    body: names.join(', ') || 'Check the raid schedule.', icon: '/icon-192.png', tag: 'raids',
+  })
+})()))
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(self.clients.openWindow('/raids'))
+})

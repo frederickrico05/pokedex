@@ -14,6 +14,8 @@ A fan-made Pokémon GO companion, as a website and an Android app: **[pokedex.fr
 - Raid team builder: recommended counters, your own team, and Pokémon worth raiding for
 - Great, Ultra and Master League rankings
 - Interactive type chart
+- Catch and shiny tracker with progress by generation, and an opt-in leaderboard
+- Raid notifications: web push on the website, on-device reminders in the Android app
 - Optional CSV import of your own Pokémon (IVs and CP)
 - Email sign-up with a 6-digit code, password reset and Cloudflare Turnstile
 - Installable web app with offline pages, and an Android APK
@@ -31,7 +33,9 @@ npm run dev
 npm test
 ```
 
-Database setup: run `supabase/schema.sql` and `supabase/imports.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
+Database setup: run `supabase/schema.sql`, `supabase/imports.sql` and `supabase/leaderboard.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
+
+Web push needs a VAPID key pair: the public key in `wrangler.jsonc` and `.env.production`, the private key as the `VAPID_PRIVATE_JWK` Worker secret. Subscriptions are kept in Workers KV.
 
 Refresh the game data with `npm run data` and `npm run data:go`.
 

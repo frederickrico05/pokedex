@@ -10,6 +10,7 @@ const NAV = [
   { to: '/raids', icon: '⚔️', label: 'Raids & events' },
   { to: '/teams', icon: '🎯', label: 'Teams & goals' },
   { to: '/pvp', icon: '🏆', label: 'PvP rankings' },
+  { to: '/leaderboard', icon: '🥇', label: 'Leaderboard' },
   { to: '/types', icon: '🔥', label: 'Type chart' },
   { to: '/profile', icon: '🧢', label: 'My profile & import' },
 ]

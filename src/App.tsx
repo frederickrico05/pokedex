@@ -1,11 +1,14 @@
-import { lazy, memo, Suspense, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
 import { Splash } from './Pokeball'
 import Layout from './Layout'
 import Login from './Login'
 import Types from './Types'
+import SpringCheck from './components/SpringCheck'
 import { useSession } from './lib/auth'
+import { notifyOn, schedulePhone } from './lib/notify'
+import { useCollection } from './lib/useCollection'
 import { GlideSelect } from './GlideSelect'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
@@ -13,6 +16,7 @@ import { TYPES } from './lib/types'
 import { TypeBadge } from './TypeBadge'
 
 // Loaded on first visit: they carry the Pokémon GO data, which the grid doesn't need.
+const Leaderboard = lazy(() => import('./Leaderboard'))
 const Detail = lazy(() => import('./Detail'))
 const Profile = lazy(() => import('./Profile'))
 const Pvp = lazy(() => import('./Pvp'))
@@ -22,9 +26,14 @@ const Teams = lazy(() => import('./Teams'))
 const GENS = [...new Set(pokemon.map((p) => p.gen))]
 
 // Memoized: typing in the search box shouldn't re-render every card.
-const Card = memo(function Card({ p }: { p: (typeof pokemon)[number] }) {
+const Card = memo(function Card({ p, caught, onToggle }: { p: (typeof pokemon)[number]; caught: boolean; onToggle: (id: number) => void }) {
   return (
-    <motion.div whileHover={{ y: -4 }} className="card rounded-2xl bg-dex-panel p-3 [content-visibility:auto] [contain-intrinsic-size:auto_13rem]">
+    <motion.div whileHover={{ y: -4 }} className="card relative rounded-2xl bg-dex-panel p-3 [content-visibility:auto] [contain-intrinsic-size:auto_13rem]">
+      <SpringCheck
+        label="" strike="none" boxSize={28} boxRadius={14} fillColor="#e3350d" checkColor="#ffffff"
+        checked={caught} onChange={() => onToggle(p.id)} ariaLabel={`Caught ${p.name}`}
+        className="!absolute right-2 top-0 z-[1] !gap-0"
+      />
       <Link to={`/pokemon/${p.id}`} className="block">
         <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
         <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28" />
@@ -41,12 +50,19 @@ export function Home() {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [gen, setGen] = useState('')
+  const [missing, setMissing] = useState(false)
+  const { data, toggle } = useCollection(useSession()?.user.id)
+  // A stable callback that still calls the latest toggle, so memoized cards don't re-render.
+  const latest = useRef(toggle)
+  latest.current = toggle
+  const onToggle = useCallback((id: number) => latest.current(id, 'caught'), [])
+  const caught = Object.values(data).filter((f) => f.caught).length
   const open = useMatch('/pokemon/:id')?.params.id
 
   const list = useMemo(
     () => pokemon.filter((p) =>
-      p.name.includes(q.toLowerCase()) && (!type || p.types.includes(type)) && (!gen || p.gen === +gen)),
-    [q, type, gen],
+      p.name.includes(q.toLowerCase()) && (!type || p.types.includes(type)) && (!gen || p.gen === +gen) && (!missing || !data[p.id]?.caught)),
+    [q, type, gen, missing, data],
   )
 
   return (
@@ -74,16 +90,20 @@ export function Home() {
             options={[{ value: '', label: 'All generations' }, ...GENS.map((g) => ({ value: String(g), label: `Gen ${g}` }))]}
             className="rounded-xl bg-dex-panel sm:w-48"
           />
+          <button onClick={() => setMissing((m) => !m)} aria-pressed={missing}
+            className={`rounded-xl px-3 py-2.5 ${missing ? 'bg-dex-red' : 'bg-dex-panel'}`}>
+            Missing only
+          </button>
         </div>
-        <p className="mt-2 text-xs text-white/50">{list.length} Pokémon</p>
+        <p className="mt-2 text-xs text-white/50">{list.length} Pokémon · {caught} of {pokemon.length} caught</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {list.map((p) => <Card key={p.id} p={p} />)}
+        {list.map((p) => <Card key={p.id} p={p} caught={!!data[p.id]?.caught} onToggle={onToggle} />)}
       </div>
 
       <AnimatePresence>
-        {open && <Suspense key={open}><Detail id={+open} /></Suspense>}
+        {open && <Suspense key={open}><Detail id={+open} flags={data[+open] ?? {}} toggle={toggle} /></Suspense>}
       </AnimatePresence>
     </div>
   )
@@ -96,6 +116,8 @@ function RequireAuth() {
 }
 
 export default function App() {
+  // The phone's reminders are refreshed from the schedule each time the Android app opens.
+  useEffect(() => { if ('Capacitor' in window && notifyOn()) schedulePhone().catch(console.error) }, [])
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -103,6 +125,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/raids" element={<Raids />} />
           <Route path="/teams" element={<Teams />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/pvp" element={<Pvp />} />
           <Route path="/types" element={<Types />} />
           <Route path="/profile" element={<Profile />} />

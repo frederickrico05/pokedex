@@ -2,6 +2,19 @@
   "name": "pokedex",
   "compatibility_date": "2026-12-08",
   // Static site; unknown paths serve index.html so /profile, /raids etc. work on refresh.
-  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [{ "binding": "SUBS", "id": "f88b399fe01d4efa8d3f9ea0c7dda4b1" }],
+  // All public values. The matching private key is the VAPID_PRIVATE_JWK secret.
+  "vars": {
+    "SUPABASE_URL": "https://rgupuhhtunzzriwjescr.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_B__McvZsaknWsWb3vkK3Ow_cZIhXVOI",
+    "VAPID_PUBLIC_KEY": "BG9r_rqsg2AfEL659cQzrHd6nSmnbulZmpNz7iN_uQ1YO5fWTk1xTJIrDnutsO0MxjEbSchudFMz_y2oghL6PjQ"
+  },
+  // Raid reminders: checked every half hour.
+  "triggers": { "crons": ["0,30 * * * *"] },
   "routes": [{ "pattern": "pokedex.fredrico.dev", "custom_domain": true }]
 }

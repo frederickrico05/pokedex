@@ -13,15 +13,17 @@ const report = ({ error }: { error: unknown }) => error && console.error('sync f
 
 // Local-first; when logged in, merges with the cloud once and mirrors each toggle.
 export function useCollection(userId?: string) {
-  const [data, setData] = useState<Data>(() => JSON.parse(localStorage.getItem(KEY) ?? '{}'))
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(data)), [data])
+  // One cache per account, so one trainer's catches never merge into another's.
+  const key = userId ? `${KEY}:${userId}` : KEY
+  const [data, setData] = useState<Data>(() => JSON.parse(localStorage.getItem(key) ?? '{}'))
+  useEffect(() => localStorage.setItem(key, JSON.stringify(data)), [key, data])
 
   useEffect(() => {
     if (!supabase || !userId) return
     supabase.from('collection').select('dex_id,caught,shiny').then(({ data: rows, error }) => {
       if (error || !rows) return report({ error })
       // ponytail: union merge (true wins). Un-catching on one device can be undone by another; add per-row timestamps if that bites.
-      const merged: Data = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+      const merged: Data = JSON.parse(localStorage.getItem(key) ?? '{}')
       for (const r of rows)
         merged[r.dex_id] = { caught: merged[r.dex_id]?.caught || r.caught, shiny: merged[r.dex_id]?.shiny || r.shiny }
       setData(merged)
@@ -29,7 +31,7 @@ export function useCollection(userId?: string) {
         .upsert(Object.entries(merged).map(([id, f]) => row(userId, +id, f)))
         .then(report)
     })
-  }, [userId])
+  }, [userId, key])
 
   const toggle = (id: number, flag: keyof Flags) => {
     const next = { ...data[id], [flag]: !data[id]?.[flag] }

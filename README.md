@@ -1,32 +1,51 @@
-# React + TypeScript + Vite
+# Pokédex GO
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A fan-made Pokémon GO companion, as a website and an Android app: **[pokedex.fredrico.dev](https://pokedex.fredrico.dev)**
 
-Currently, two official plugins are available:
+| Pokédex | Detail | Raids | Teams | PvP |
+|---|---|---|---|---|
+| ![Pokédex grid](docs/pokedex.png) | ![Pokémon detail](docs/detail.png) | ![Raid schedule](docs/raids.png) | ![Team builder](docs/teams.png) | ![PvP rankings](docs/pvp.png) |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- All 1025 species, searchable by name, type and generation
+- Pokémon GO stats, best moveset, evolution chain and type weaknesses
+- Current and upcoming raids with dates, plus calendar reminders
+- Raid team builder: recommended counters, your own team, and Pokémon worth raiding for
+- Great, Ultra and Master League rankings
+- Interactive type chart
+- Optional CSV import of your own Pokémon (IVs and CP)
+- Email sign-up with a 6-digit code, password reset and Cloudflare Turnstile
+- Installable web app with offline pages, and an Android APK
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Stack
 
-## Expanding the Oxlint configuration
+React, TypeScript, Vite, Tailwind CSS, Motion, React Bits, TanStack Query, Supabase (Auth, Postgres, Row Level Security), Cloudflare Workers, Capacitor.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Run it
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+cp .env.example .env   # your Supabase URL, publishable key and Turnstile site key
+npm run dev
+npm test
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Database setup: run `supabase/schema.sql` and `supabase/imports.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
+
+Refresh the game data with `npm run data` and `npm run data:go`.
+
+## Releases
+
+- **Web:** a push to `main` runs the tests and build. It also deploys if the `CLOUDFLARE_API_TOKEN` repository secret is set; otherwise run `npm run deploy`.
+- **Android:** push a `v*` tag, and GitHub Actions attaches the APK to a release.
+
+## How the counters are estimated
+
+For each moveset: damage per second over one charge cycle, times bulk to the power of ¼, using level-40 perfect IVs and Pokémon GO move data. It ignores dodging, weather and relobbies, so treat it as a guide.
+
+## Data and credits
+
+[PvPoke](https://github.com/pvpoke/pvpoke) (MIT), [PokeMiners](https://github.com/PokeMiners/game_masters), [LeekDuck](https://leekduck.com) via [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck), and [PokéAPI](https://pokeapi.co).
+
+A free, non-commercial fan project. Not affiliated with Nintendo, The Pokémon Company, Niantic or Scopely. Pokémon names and artwork belong to their owners.

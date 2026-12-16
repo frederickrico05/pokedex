@@ -1,13 +1,19 @@
 import { motion } from 'motion/react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { art } from './lib/art'
+import { attack, byId, evolution, forms, moveName } from './lib/go'
 import { getMatchups, group } from './lib/matchups'
 import { TypeBadge as Badge } from './TypeBadge'
 
-const STAT_LABEL: Record<string, string> = {
-  hp: 'HP', attack: 'ATK', defense: 'DEF',
-  'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'SPD',
+// The whole family as evolution stages: [[4], [5], [6]].
+function stages(dex: number) {
+  let root = dex
+  for (let i = 0; i < 3 && evolution[root]?.from; i++) root = evolution[root].from!
+  const out = [[root]]
+  for (let next = evolution[root]?.to ?? []; next.length && out.length < 4; next = next.flatMap((d) => evolution[d]?.to ?? []))
+    out.push(next)
+  return out
 }
 
 export default function Detail({ id }: { id: number }) {
@@ -15,6 +21,10 @@ export default function Detail({ id }: { id: number }) {
   const p = pokemon.find((x) => x.id === id)
   if (!p) return null
   const groups = group(getMatchups(p.types))
+  // The default form, or the first listed one for species that only have named forms.
+  const form = forms.find((f) => f.dex === id && !/_(shadow|mega|primal)/.test(f.id)) ?? byId.get(p.name)
+  const best = form && attack(form)
+  const family = stages(id)
 
   return (
     <motion.div
@@ -39,22 +49,48 @@ export default function Detail({ id }: { id: number }) {
         <h2 className="text-center text-2xl font-bold capitalize">{p.name}</h2>
         <div className="mt-1 flex justify-center gap-1">{p.types.map((t) => <Badge key={t} t={t} />)}</div>
 
-        <h3 className="mt-5 font-display text-[10px] text-dex-lens">BASE STATS</h3>
-        <div className="mt-2 space-y-1">
-          {Object.entries(p.stats).map(([k, v]) => (
-            <div key={k} className="flex items-center gap-2 text-xs">
-              <span className="w-8 text-white/60">{STAT_LABEL[k] ?? k}</span>
-              <span className="w-8 text-right">{v}</span>
-              <div className="h-2 flex-1 rounded bg-dex-dark">
-                <motion.div
-                  className="h-2 rounded bg-dex-lens"
-                  initial={{ width: 0 }} animate={{ width: `${Math.min(v / 2, 100)}%` }}
-                  transition={{ type: 'spring', stiffness: 120, damping: 20 }}
-                />
-              </div>
+        {form ? (
+          <>
+            <h3 className="mt-5 font-display text-[10px] text-dex-lens">POKÉMON GO STATS</h3>
+            <div className="mt-2 space-y-1">
+              {([['ATK', form.atk], ['DEF', form.def], ['STA', form.hp]] as const).map(([k, v]) => (
+                <div key={k} className="flex items-center gap-2 text-xs">
+                  <span className="w-8 text-white/60">{k}</span>
+                  <span className="w-8 text-right">{v}</span>
+                  <div className="h-2 flex-1 rounded bg-dex-dark">
+                    <motion.div className="h-2 rounded bg-dex-lens" initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(v / 4, 100)}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+            {best && <p className="mt-2 text-sm">Best attack moves: <b>{moveName(best.fast)}</b> + <b>{moveName(best.charged)}</b></p>}
+          </>
+        ) : (
+          <p className="mt-4 text-center text-sm text-white/60">Not in Pokémon GO yet.</p>
+        )}
+
+        {family.length > 1 && (
+          <>
+            <h3 className="mt-5 font-display text-[10px] text-dex-lens">EVOLUTION</h3>
+            <div className="mt-2 flex items-center justify-center gap-1">
+              {family.map((stage, i) => (
+                <div key={i} className="flex items-center gap-1">
+                  {i > 0 && <span aria-hidden className="text-white/40">→</span>}
+                  <div className="flex flex-wrap justify-center gap-1">
+                    {stage.map((d) => (
+                      <Link key={d} to={`/pokemon/${d}`} aria-current={d === id}
+                        className={`rounded-lg p-1 text-center text-[11px] capitalize ${d === id ? 'bg-dex-dark' : ''}`}>
+                        <img src={art(d)} alt="" loading="lazy" className="mx-auto h-14 w-14 object-contain" />
+                        {pokemon[d - 1]?.name}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         <h3 className="mt-5 font-display text-[10px] text-dex-lens">WEAK / RESISTS (Pokémon GO)</h3>
         <div className="mt-2 space-y-2">

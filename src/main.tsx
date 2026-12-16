@@ -6,6 +6,10 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from './lib/auth.tsx'
 
+// Installable and offline on the web. The Android app already ships its files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !('Capacitor' in window))
+  navigator.serviceWorker.register('/sw.js')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

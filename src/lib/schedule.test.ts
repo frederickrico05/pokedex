@@ -1,13 +1,7 @@
 import { expect, test } from 'vitest'
 import type { GameEvent } from './feed'
-import { rotations, speciesTypes } from './schedule'
+import { rotations } from './schedule'
 
-test('boss names resolve to types', () => {
-  expect(speciesTypes('Mega Skarmory')).toEqual(['steel', 'flying'])
-  expect(speciesTypes('Tornadus (Therian)')).toEqual(['flying'])
-  expect(speciesTypes('Ho-Oh')).toEqual(['fire', 'flying'])
-  expect(speciesTypes('Not A Mon')).toEqual([])
-})
 test('groups by dates, drops finished and undated events', () => {
   const e = (eventID: string, start: string | null, end: string | null) =>
     ({ eventID, start, end, eventType: 'raid-battles' }) as GameEvent

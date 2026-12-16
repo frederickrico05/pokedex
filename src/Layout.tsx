@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
-import { Pokeball } from './Pokeball'
+import { Pokeball, Splash } from './Pokeball'
 
 const NAV = [
   { to: '/', icon: '📕', label: 'Pokédex' },
   { to: '/raids', icon: '⚔️', label: 'Raids & events' },
   { to: '/teams', icon: '🎯', label: 'Teams & goals' },
+  { to: '/pvp', icon: '🏆', label: 'PvP rankings' },
   { to: '/types', icon: '🔥', label: 'Type chart' },
   { to: '/profile', icon: '🧢', label: 'My profile & import' },
 ]
 const SOURCES = [
-  ['PokéAPI', 'https://pokeapi.co', 'Species, stats, artwork'],
+  ['PokéAPI', 'https://pokeapi.co', 'Species and artwork'],
+  ['PvPoke', 'https://pvpoke.com', 'GO stats and PvP rankings'],
+  ['PokeMiners', 'https://github.com/PokeMiners/game_masters', 'Raid move data'],
   ['LeekDuck', 'https://leekduck.com', 'Raids and events'],
   ['ScrapedDuck', 'https://github.com/bigfoott/ScrapedDuck', 'LeekDuck data feed'],
 ]
@@ -71,6 +74,7 @@ function Drawer({ close }: { close: () => void }) {
 
 export default function Layout() {
   const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
   const [close] = useState(() => () => setOpen(false))
   return (
     <>
@@ -82,7 +86,12 @@ export default function Layout() {
           <span className="font-display text-xs">POKÉDEX GO</span>
         </Link>
       </header>
-      <Outlet />
+      {/* Fade between pages; opening a Pokémon keeps the grid mounted underneath. */}
+      <motion.div key={pathname.startsWith('/pokemon') ? '/' : pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <Suspense fallback={<Splash />}>
+          <Outlet />
+        </Suspense>
+      </motion.div>
       <AnimatePresence>{open && <Drawer close={close} />}</AnimatePresence>
     </>
   )

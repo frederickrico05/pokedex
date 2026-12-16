@@ -8,7 +8,7 @@ import { OTP_LEN, PASSWORD_RULES, isEmail, isOtp, normalizeEmail, passwordOk } f
 import { OtpInput } from './OtpInput'
 import { Pokeball } from './Pokeball'
 
-type Mode = 'in' | 'up' | 'otp'
+type Mode = 'in' | 'up' | 'otp' | 'forgot' | 'reset'
 const SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined
 const COOLDOWN = 60
 const friendly = (e: { code?: string; message: string }) =>
@@ -41,13 +41,16 @@ export default function Login() {
     if (mode === 'otp' && code.length === OTP_LEN) formRef.current?.requestSubmit()
   }, [mode, code])
 
-  if (session) return <Navigate to="/" replace />
+  // Verifying a reset code signs the user in, so stay here until the new password is saved.
+  if (session && mode !== 'reset') return <Navigate to="/" replace />
 
   const em = normalizeEmail(email)
   const captchaOk = !SITEKEY || !!token
+  const newPassword = passwordOk(password) && password === confirm
   const valid =
     mode === 'otp' ? isOtp(code)
-    : isEmail(em) && captchaOk && (mode === 'in' ? password.length > 0 : passwordOk(password) && password === confirm)
+    : mode === 'reset' ? isOtp(code) && newPassword
+    : isEmail(em) && captchaOk && (mode === 'forgot' || (mode === 'in' ? password.length > 0 : newPassword))
 
   const fail = (text: string) => { setMsg({ ok: false, text }); setShake((n) => n + 1) }
   // Turnstile tokens are single-use: always get a fresh one after any request.
@@ -72,7 +75,23 @@ export default function Login() {
         if (error) { fail('Invalid or expired code.'); setCode('') }
         return // success → AuthProvider sets the session → Navigate above
       }
+      if (mode === 'reset') {
+        if (!session) {
+          const { error } = await supabase.auth.verifyOtp({ email: em, token: code, type: 'recovery' })
+          if (error) { setCode(''); return fail('Invalid or expired code.') }
+        }
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) return fail(friendly(error))
+        return setMode('in') // signed in already, so this navigates to the app
+      }
       const opts = { captchaToken: token }
+      if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(em, opts)
+        freshCaptcha()
+        if (error) return fail(friendly(error))
+        setPassword(''); go('reset')
+        return setMsg({ ok: true, text: `If ${em} has an account, we sent it a code.` })
+      }
       if (mode === 'in') {
         const { error } = await supabase.auth.signInWithPassword({ email: em, password, options: opts })
         freshCaptcha()
@@ -97,7 +116,7 @@ export default function Login() {
   }
 
   const field = 'w-full rounded-xl border-2 border-white/10 bg-dex-dark px-4 py-3 outline-none transition focus:border-dex-lens'
-  const title = mode === 'otp' ? 'Enter your code' : 'Log in to track every Pokémon you catch.'
+  const title = mode === 'otp' ? 'Enter your code' : mode === 'forgot' || mode === 'reset' ? 'Reset your password' : 'Log in to open your Pokédex.'
 
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden p-4">
@@ -125,7 +144,7 @@ export default function Login() {
             <p className="text-sm text-white/70">Login isn't configured (missing Supabase keys).</p>
           ) : (
             <>
-              {mode !== 'otp' && (
+              {(mode === 'in' || mode === 'up') && (
                 <div role="tablist" className="mb-4 grid grid-cols-2 rounded-xl bg-dex-dark p-1">
                   {(['in', 'up'] as const).map((m) => (
                     <button key={m} role="tab" aria-selected={mode === m} type="button" onClick={() => go(m)}
@@ -152,12 +171,13 @@ export default function Login() {
                   </>
                 ) : (
                   <>
-                    <input
+                    {mode === 'reset' && <OtpInput value={code} onChange={setCode} length={OTP_LEN} disabled={busy} />}
+                    {mode !== 'reset' && <input
                       type="email" required autoComplete="email" maxLength={254} value={email}
                       onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email"
                       aria-invalid={!!email && !isEmail(em)} className={field}
-                    />
-                    <div className="relative">
+                    />}
+                    {mode !== 'forgot' && <div className="relative">
                       <input
                         type={show ? 'text' : 'password'} maxLength={72}
                         autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
@@ -168,8 +188,8 @@ export default function Login() {
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-dex-lens">
                         {show ? 'Hide' : 'Show'}
                       </button>
-                    </div>
-                    {mode === 'up' && (
+                    </div>}
+                    {(mode === 'up' || mode === 'reset') && (
                       <>
                         <input
                           type={show ? 'text' : 'password'} maxLength={72} autoComplete="new-password"
@@ -190,16 +210,23 @@ export default function Login() {
                   </>
                 )}
 
-                {mode !== 'otp' && SITEKEY && (
+                {mode !== 'otp' && mode !== 'reset' && SITEKEY && (
                   <Turnstile ref={ts} siteKey={SITEKEY} onSuccess={setToken} onExpire={() => setToken('')}
                     onError={() => setToken('')} options={{ theme: 'dark', size: 'flexible' }} />
                 )}
 
                 <motion.button whileTap={{ scale: 0.97 }} disabled={busy || !valid}
                   className="w-full rounded-xl bg-dex-red py-3 font-bold shadow-lg disabled:opacity-40">
-                  {busy ? 'Please wait…' : mode === 'otp' ? 'Verify' : mode === 'in' ? 'Start your journey' : 'Create my account'}
+                  {busy ? 'Please wait…' : { in: 'Start your journey', up: 'Create my account', otp: 'Verify', forgot: 'Email me a code', reset: 'Save new password' }[mode]}
                 </motion.button>
               </form>
+
+              {(mode === 'in' || mode === 'forgot' || mode === 'reset') && (
+                <button type="button" onClick={() => { setPassword(''); go(mode === 'in' ? 'forgot' : 'in') }}
+                  className="mt-3 w-full text-sm text-dex-lens">
+                  {mode === 'in' ? 'Forgot password?' : '← Back to log in'}
+                </button>
+              )}
 
               {mode === 'otp' && (
                 <div className="mt-4">

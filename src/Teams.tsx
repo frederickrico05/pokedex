@@ -4,12 +4,13 @@ import { Link } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { GlideSelect } from './GlideSelect'
 import { useSession } from './lib/auth'
-import { bestRank, byType, edge, myTeam, topCounters } from './lib/counters'
+import { bestRank, byType, findForm, moveName, multiplier, myTeam, topCounters } from './lib/go'
 import type { Mon } from './lib/csv'
 import { getFeed, type GameEvent } from './lib/feed'
-import { raidBosses, species } from './lib/schedule'
+import { raidBosses } from './lib/schedule'
 import { supabase } from './lib/supabase'
 import { TYPES } from './lib/types'
+import MyBuild from './MyBuild'
 import { Pick } from './Raids'
 import { TypeBadge } from './TypeBadge'
 
@@ -30,7 +31,7 @@ export default function Teams() {
   })
 
   const bosses = raidBosses(events.data ?? [], now).flatMap((b) => {
-    const p = species(b.name)
+    const p = findForm(b.name)
     return p ? [{ ...b, p, key: `${b.name}|${b.from}` }] : []
   })
   const boss = bosses.find((b) => b.key === picked) ?? bosses[0]
@@ -59,12 +60,12 @@ export default function Teams() {
           </div>
           <h3 className="mb-2 mt-3 text-sm font-bold">Recommended team</h3>
           <ul className="grid grid-cols-3 gap-2">
-            {topCounters(boss.p.types).map((p) => <Pick key={p.id} dex={p.id} sub={`${edge(p.types, boss.p.types).toFixed(1)}×`} />)}
+            {topCounters(boss.p.types).map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`${moveName(a.fast)} · ${moveName(a.charged)}`} />)}
           </ul>
           <h3 className="mb-2 mt-3 text-sm font-bold">From your Pokémon</h3>
           {mine.length ? (
             <ul className="grid grid-cols-3 gap-2">
-              {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${edge(pokemon[m.dex - 1].types, boss.p.types).toFixed(1)}×`} />)}
+              {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${multiplier(pokemon[m.dex - 1].types, boss.p.types).toFixed(1)}×`} />)}
             </ul>
           ) : (
             <p className="text-xs text-white/60">
@@ -74,6 +75,8 @@ export default function Teams() {
           )}
         </section>
       )}
+
+      <MyBuild boss={boss?.p} />
 
       {!!events.data && (
         <section className={card}>
@@ -99,12 +102,12 @@ export default function Teams() {
         <GlideSelect label="Attacker type" value={type} onChange={setType} className="mb-3 rounded-lg bg-dex-dark"
           options={TYPES.map((t) => ({ value: t, label: t }))} />
         <ul className="grid grid-cols-3 gap-2">
-          {byType(type).slice(0, 9).map((p, i) => <Pick key={p.id} dex={p.id} sub={`#${i + 1}`} />)}
+          {byType(type).slice(0, 9).map((a, i) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`#${i + 1} · ${moveName(a.charged)}`} />)}
         </ul>
       </section>
 
       <p className="text-center text-[11px] text-white/40">
-        Estimates from types and main-series stats. They ignore moves, and some may not be in Pokémon GO yet.
+        Estimates from Pokémon GO stats and moves. They ignore dodging and weather. Game data: PvPoke and PokeMiners.
         Raid data: <a className="underline" href="https://leekduck.com" target="_blank" rel="noreferrer">LeekDuck.com</a> via ScrapedDuck.
       </p>
     </div>

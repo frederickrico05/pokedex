@@ -6,18 +6,18 @@ import pokemon from './data/pokemon.json'
 import { art } from './lib/art'
 import { useSession } from './lib/auth'
 import type { Mon } from './lib/csv'
-import { edge, myTeam, topCounters } from './lib/counters'
+import { findForm, moveName, multiplier, myTeam, topCounters } from './lib/go'
 import { getFeed, type GameEvent, type Raid } from './lib/feed'
 import { getMatchups } from './lib/matchups'
-import { rotations, speciesTypes } from './lib/schedule'
+import { calendarUrl, rotations } from './lib/schedule'
 import { supabase } from './lib/supabase'
 import { Splash } from './Pokeball'
 import { TypeBadge } from './TypeBadge'
 
-export const Pick = ({ dex, sub }: { dex: number; sub: string }) => (
+export const Pick = ({ dex, sub, name }: { dex: number; sub: string; name?: string }) => (
   <li className="rounded-lg bg-dex-dark p-2 text-center text-xs">
     <img src={art(dex)} alt="" loading="lazy" className="mx-auto h-12 w-12 object-contain" />
-    <div className="truncate font-bold capitalize">{pokemon[dex - 1].name}</div>
+    <div className="break-words font-bold capitalize">{name ?? pokemon[dex - 1].name}</div>
     <div className="text-white/50">{sub}</div>
   </li>
 )
@@ -54,7 +54,7 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
             <h3 className="mb-2 mt-3 text-sm font-bold">Your team</h3>
             {mine.length ? (
               <ul className="grid grid-cols-3 gap-2">
-                {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${edge(pokemon[m.dex - 1].types, types).toFixed(1)}×`} />)}
+                {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${multiplier(pokemon[m.dex - 1].types, types).toFixed(1)}×`} />)}
               </ul>
             ) : (
               <p className="text-xs text-white/60">
@@ -64,9 +64,9 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
             )}
             <h3 className="mb-2 mt-3 text-sm font-bold">Top counters</h3>
             <ul className="grid grid-cols-3 gap-2">
-              {topCounters(types).map((p) => <Pick key={p.id} dex={p.id} sub={`${edge(p.types, types).toFixed(1)}×`} />)}
+              {topCounters(types).map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`${moveName(a.fast)} · ${moveName(a.charged)}`} />)}
             </ul>
-            <p className="mt-2 text-[11px] text-white/40">Estimate from type and stats. It ignores moves.</p>
+            <p className="mt-2 text-[11px] text-white/40">Estimate from Pokémon GO stats and moves. No dodging or weather.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -76,6 +76,10 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
 
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+const Remind = ({ title, from }: { title: string; from: number }) => (
+  <a href={calendarUrl(title, from)} target="_blank" rel="noreferrer" className="ml-2 text-dex-lens">🔔 Remind me</a>
+)
 
 // Dated rotations from the event schedule. Accurate on the day a rotation changes.
 function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | 'upcoming'; mons: Mon[] }) {
@@ -91,14 +95,17 @@ function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | '
       {list.map((r) => (
         <section key={`${r.from}-${r.to}`} className="mb-5">
           <h2 className="font-display text-[10px] leading-relaxed text-dex-lens">{day(r.from)} – {day(r.to)}</h2>
-          <p className="mb-2 text-xs text-white/50">{r.from <= now ? `ends in ${left(r.to - now)}` : `starts in ${left(r.from - now)}`}</p>
+          <p className="mb-2 text-xs text-white/50">
+            {r.from <= now ? `ends in ${left(r.to - now)}` : `starts in ${left(r.from - now)}`}
+            {r.from > now && <Remind title={`New raids: ${r.events.map((e) => e.name).join(', ')}`} from={r.from} />}
+          </p>
           <ul className="space-y-2">
             {r.events.flatMap((e) =>
               (e.extraData?.raidbattles?.bosses ?? []).map((b) => {
                 const tier = /shadow/i.test(e.name) ? 'Shadow raid' : /mega/i.test(e.name) ? 'Mega raid' : '5-star raid'
                 return (
                   <BossCard key={e.eventID + b.name} mons={mons}
-                    boss={{ ...b, name: e.name.startsWith('Shadow') ? `Shadow ${b.name}` : b.name, types: speciesTypes(b.name), line: tier }} />
+                    boss={{ ...b, name: e.name.startsWith('Shadow') ? `Shadow ${b.name}` : b.name, types: findForm(b.name)?.types ?? [], line: tier }} />
                 )
               }))}
           </ul>
@@ -111,7 +118,10 @@ function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | '
             {extras.flatMap((r) => r.events.map((e) => (
               <li key={e.eventID} className="rounded-xl bg-dex-panel px-3 py-2 text-sm">
                 <div className="font-bold">{e.name}</div>
-                <div className="text-xs text-white/60">{day(r.from)} · {time(r.from)}–{time(r.to)}</div>
+                <div className="text-xs text-white/60">
+                  {day(r.from)} · {time(r.from)}–{time(r.to)}
+                  {r.from > now && <Remind title={e.name} from={r.from} />}
+                </div>
               </li>
             )))}
           </ul>

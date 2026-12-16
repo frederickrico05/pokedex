@@ -1,18 +1,4 @@
-import pokemon from '../data/pokemon.json'
 import type { GameEvent } from './feed'
-
-/** Base species for a boss name like "Mega Skarmory" or "Tornadus (Therian)". */
-export function species(name: string) {
-  const slug = name
-    .replace(/^(Mega|Shadow|Primal) /, '')
-    .replace(/ \(.*\)$| [XY]$/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-$/, '')
-  return pokemon.find((p) => p.name === slug) ?? pokemon.find((p) => p.name.startsWith(`${slug}-`))
-}
-
-export const speciesTypes = (name: string): string[] => species(name)?.types ?? []
 
 export type RaidBoss = { name: string; image: string; from: number; to: number }
 
@@ -37,4 +23,11 @@ export function rotations(events: GameEvent[], type: string, now: number): Rotat
     groups.set(key, g)
   }
   return [...groups.values()].sort((a, b) => a.from - b.from || a.to - b.to)
+}
+
+/** A Google Calendar "new event" link: a reminder that needs no push server or account of ours. */
+export function calendarUrl(title: string, from: number) {
+  const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `Pokémon GO: ${title}`, dates: `${utc(from)}/${utc(from + 3_600_000)}` })
+  return `https://calendar.google.com/calendar/render?${q}`
 }

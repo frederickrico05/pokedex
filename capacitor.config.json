@@ -1,0 +1,6 @@
+{
+  "appId": "dev.fredrico.pokedex",
+  "appName": "Pokédex GO",
+  "webDir": "dist",
+  "server": { "hostname": "pokedex.fredrico.dev", "androidScheme": "https" }
+}

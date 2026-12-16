@@ -29,3 +29,8 @@ create policy "own or public collection" on collection for select
     or exists (select 1 from profiles p where p.id = user_id and p.is_public));
 create policy "insert own rows" on collection for insert with check (user_id = auth.uid());
 create policy "update own rows" on collection for update using (user_id = auth.uid());
+
+-- Table-level grants (newer Supabase projects don't grant these by default).
+-- RLS policies above still decide which rows each role can touch.
+grant select, insert, update on public.profiles, public.collection to authenticated;
+grant select on public.profiles, public.collection to anon; -- public profiles only, via RLS

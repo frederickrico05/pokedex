@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "data": "node --dns-result-order=ipv4first --no-network-family-autoselection scripts/fetch-pokemon.mjs"
+    "data": "node --dns-result-order=ipv4first --no-network-family-autoselection scripts/fetch-pokemon.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -27,6 +28,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
   }
 }

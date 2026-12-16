@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Link, useMatch } from 'react-router-dom'
+import Detail from './Detail'
+import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
 import { TYPES, TYPE_COLOR } from './lib/types'
 import { useCollection } from './lib/useCollection'
-
-const art = (id: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`
 
 export default function App() {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [missing, setMissing] = useState(false)
   const { data, toggle } = useCollection()
+  const open = useMatch('/pokemon/:id')?.params.id
 
   const list = useMemo(
     () =>
@@ -65,19 +66,21 @@ export default function App() {
         {list.map((p) => {
           const f = data[p.id] ?? {}
           return (
-            <motion.button
+            <motion.div
               key={p.id}
               whileHover={{ y: -4 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => toggle(p.id, 'caught')}
-              className="card relative rounded-2xl bg-dex-panel p-3 text-left"
+              className="card relative rounded-2xl bg-dex-panel p-3"
               style={{ opacity: f.caught ? 1 : 0.55 }}
-              aria-pressed={!!f.caught}
-              aria-label={`${p.name}, ${f.caught ? 'caught' : 'not caught'}`}
             >
+              <button
+                onClick={() => toggle(p.id, 'caught')}
+                aria-pressed={!!f.caught}
+                aria-label={`${p.name}: mark ${f.caught ? 'not caught' : 'caught'}`}
+                className={`absolute right-2 top-2 z-[1] h-7 w-7 rounded-full border-2 ${f.caught ? 'border-white bg-dex-red' : 'border-white/40 bg-dex-dark'}`}
+              />
+              <Link to={`/pokemon/${p.id}`} className="block">
               <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
-              {f.caught && <span className="absolute right-3 top-3 text-dex-red">●</span>}
-              <img src={art(p.id)} alt="" loading="lazy" className="mx-auto h-28 w-28 object-contain" />
+              <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-28 w-28 object-contain" />
               <div className="mt-1 text-sm font-semibold capitalize">{p.name}</div>
               <div className="mt-1 flex gap-1">
                 {p.types.map((t) => (
@@ -90,10 +93,15 @@ export default function App() {
                   </span>
                 ))}
               </div>
-            </motion.button>
+              </Link>
+            </motion.div>
           )
         })}
       </div>
+
+      <AnimatePresence>
+        {open && <Detail key={open} id={+open} flags={data[+open] ?? {}} toggle={toggle} />}
+      </AnimatePresence>
     </div>
   )
 }

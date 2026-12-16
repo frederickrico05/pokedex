@@ -7,6 +7,7 @@ import pvp from '../docs/pvp.png'
 import raids from '../docs/raids.png'
 import teams from '../docs/teams.png'
 import { art } from './lib/art'
+import { useSession } from './lib/auth'
 import { Pokeball } from './Pokeball'
 
 // Always the newest release, so this link never needs updating.
@@ -23,6 +24,7 @@ const FEATURES = [
 const SHOTS = [[pokedex, 'Pokédex'], [detail, 'Pokémon details'], [raids, 'Raid schedule'], [teams, 'Raid teams'], [pvp, 'PvP rankings']]
 const STEPS = ['Download the APK on your Android phone.', 'Open it, and allow installs from your browser when asked.', 'Log in or create an account.']
 
+const MENU = [['features', 'Features'], ['screens', 'Screenshots'], ['download', 'Download']]
 const primary = 'rounded-xl bg-dex-red px-6 py-3 text-center font-bold shadow-lg'
 const secondary = 'rounded-xl border-2 border-dex-lens/50 px-6 py-3 text-center font-bold text-dex-lens'
 const heading = 'mb-6 text-center font-display text-sm leading-relaxed'
@@ -30,19 +32,29 @@ const reveal = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0
 
 export default function Landing() {
   const { pathname } = useLocation()
+  const session = useSession()
   useEffect(() => {
     if (pathname === '/download') document.getElementById('download')?.scrollIntoView()
   }, [pathname])
 
   return (
-    <div className="overflow-x-clip">
-      <header className="mx-auto flex max-w-5xl items-center gap-3 p-4">
-        <Pokeball size={32} />
-        <span className="font-display text-xs">POKÉDEX GO</span>
-        <nav className="ml-auto flex items-center gap-4 text-sm font-bold">
-          <Link to="/download">Download</Link>
-          <Link to="/login" className="rounded-lg bg-dex-red px-3 py-2">Log in</Link>
-        </nav>
+    <div id="top" className="overflow-x-clip">
+      <header className="sticky top-0 z-10 border-b-4 border-dex-red bg-dex-dark/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4">
+          <a href="#top" className="flex h-14 items-center gap-3">
+            <Pokeball size={32} />
+            <span className="font-display text-xs">POKÉDEX GO</span>
+          </a>
+          {/* Its own row on phones, beside the logo on wider screens. */}
+          <nav aria-label="Main" className="order-last flex w-full justify-between border-t border-white/10 text-sm font-bold sm:order-none sm:w-auto sm:justify-start sm:gap-6 sm:border-0">
+            {MENU.map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="py-3 text-white/70 hover:text-white">{label}</a>
+            ))}
+          </nav>
+          <Link to={session ? '/' : '/login'} className="ml-auto rounded-lg bg-dex-red px-3 py-2 text-sm font-bold">
+            {session ? 'Open Pokédex' : 'Log in'}
+          </Link>
+        </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4">
@@ -67,7 +79,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="py-8">
+        <section id="features" className="scroll-mt-28 py-8">
           <h2 className={heading}>WHAT’S INSIDE</h2>
           <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             {FEATURES.map(([icon, title, text]) => (
@@ -80,7 +92,7 @@ export default function Landing() {
           </ul>
         </section>
 
-        <section className="py-8">
+        <section id="screens" className="scroll-mt-28 py-8">
           <h2 className={heading}>TAKE A LOOK</h2>
           <ul className="flex snap-x gap-4 overflow-x-auto pb-4">
             {SHOTS.map(([src, label]) => (
@@ -92,7 +104,7 @@ export default function Landing() {
           </ul>
         </section>
 
-        <motion.section {...reveal} id="download" className="my-8 rounded-3xl border-4 border-dex-red bg-dex-panel p-6 text-center">
+        <motion.section {...reveal} id="download" className="my-8 scroll-mt-28 rounded-3xl border-4 border-dex-red bg-dex-panel p-6 text-center">
           <h2 className={heading}>DOWNLOAD FOR ANDROID</h2>
           <a href={APK} className={`${primary} inline-block`}>⬇ Download APK</a>
           <p className="mt-2 text-xs text-white/50">About 5 MB · free · Android 7 or newer</p>

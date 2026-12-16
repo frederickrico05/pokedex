@@ -8,6 +8,10 @@
   --font-display: "Press Start 2P", ui-monospace, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   color-scheme: dark;
   margin: 0;

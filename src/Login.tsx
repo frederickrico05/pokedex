@@ -58,7 +58,7 @@ export default function Login() {
     freshCaptcha()
     if (error) return fail(error.message)
     setWait(COOLDOWN)
-    setMsg({ ok: true, text: `If ${em} still needs verifying, a new code is on its way. Already verified? Log in instead.` })
+    setMsg({ ok: true, text: `We sent a new code to ${em}.` })
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -78,11 +78,17 @@ export default function Login() {
         if (error?.code === 'email_not_confirmed') { origin.current = 'in'; setMode('otp'); setMsg({ ok: false, text: 'Verify your email first. Request a new code below.' }) }
         else if (error) fail('Invalid email or password.')
       } else {
-        const { error } = await supabase.auth.signUp({ email: em, password, options: opts })
+        const { data, error } = await supabase.auth.signUp({ email: em, password, options: opts })
         freshCaptcha()
         if (error) return fail(error.message)
+        // Supabase answers a sign-up for an already-verified email with a user that has no identities.
+        // ponytail: telling the visitor reveals that the email is registered; Turnstile limits bulk probing.
+        if (data.user?.identities?.length === 0) {
+          go('in')
+          return fail('An account with this email already exists. Log in instead.')
+        }
         origin.current = 'up'; setMode('otp'); setWait(COOLDOWN)
-        setMsg({ ok: true, text: `If ${em} is new, we sent a code to it. Already have an account? Press Change, then Log in.` })
+        setMsg({ ok: true, text: `We sent a code to ${em}.` })
       }
     } finally {
       setBusy(false)

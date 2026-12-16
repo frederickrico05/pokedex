@@ -9,6 +9,7 @@
 }
 
 body {
+  color-scheme: dark;
   margin: 0;
   background: var(--color-dex-dark);
   color: #e8ecff;

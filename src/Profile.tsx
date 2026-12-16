@@ -7,6 +7,7 @@ import { useSession } from './lib/auth'
 import { ivPercent, parseExport, type Mon } from './lib/csv'
 import { supabase } from './lib/supabase'
 import { useCollection } from './lib/useCollection'
+import { GlideSelect } from './GlideSelect'
 import { Pokeball } from './Pokeball'
 
 const TEAMS: Record<string, string> = { mystic: '#3b82f6', valor: '#ef4444', instinct: '#facc15' }
@@ -38,6 +39,15 @@ export default function Profile() {
   const [mons, setMons] = useState<Mon[]>([])
   const [msg, setMsg] = useState('')
   const [importMsg, setImportMsg] = useState('')
+  const [dragging, setDragging] = useState(false)
+
+  // A file dropped just outside the box would otherwise make the browser open it and leave the app.
+  useEffect(() => {
+    const stop = (e: DragEvent) => e.preventDefault()
+    window.addEventListener('dragover', stop)
+    window.addEventListener('drop', stop)
+    return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop) }
+  }, [])
 
   useEffect(() => {
     if (!supabase || !uid) return
@@ -62,10 +72,9 @@ export default function Profile() {
     setMsg(error ? (error.code === '23505' ? 'That username is taken.' : error.message) : 'Saved.')
   }
 
-  const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // allow picking the same file again
+  const importFile = async (file: File | undefined) => {
     if (!file) return
+    if (!/\.csv$/i.test(file.name)) return setImportMsg('Please choose a .csv file.')
     if (file.size > 2_000_000) return setImportMsg('That file is over 2 MB.')
     const found = parseExport(await file.text(), NAMES)
     if (!found.length) return setImportMsg("Couldn't find any Pokémon. Is this a CSV export from Poke Genie?")
@@ -117,9 +126,17 @@ export default function Profile() {
           Pokémon GO has no official connection, so scan your Pokémon with Poke Genie, export the list as CSV,
           and upload it here. Each upload replaces the last one.
         </p>
-        <label className="mt-3 block cursor-pointer rounded-lg bg-dex-red py-2 text-center font-bold focus-within:ring-2 focus-within:ring-white">
-          Upload CSV
-          <input type="file" accept=".csv,text/csv" onChange={importFile} className="sr-only" />
+        <label
+          onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+          onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); importFile(e.dataTransfer.files[0]) }}
+          className={`mt-3 flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center transition focus-within:ring-2 focus-within:ring-dex-lens ${dragging ? 'scale-[1.02] border-dex-lens bg-dex-lens/15' : 'border-white/20 hover:border-dex-red hover:bg-dex-red/10'}`}
+        >
+          <span aria-hidden className="text-3xl">📄</span>
+          <span className="font-bold">{dragging ? 'Drop it!' : 'Click to upload or drag your CSV here'}</span>
+          <span className="text-xs text-white/50">.csv, up to 2 MB</span>
+          <input type="file" accept=".csv,text/csv" className="sr-only"
+            onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
         {importMsg && <p role="status" className="mt-2 text-sm text-dex-lens">{importMsg}</p>}
         {best.length > 0 && (
@@ -147,10 +164,8 @@ export default function Profile() {
         <form onSubmit={save} className="space-y-3">
           <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Trainer name"
             aria-label="Trainer name" pattern="[a-zA-Z0-9_]{3,20}" title="3–20 letters, numbers or _" className={field} />
-          <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team" className={`${field} capitalize`}>
-            <option value="">No team</option>
-            {Object.keys(TEAMS).map((t) => <option key={t}>{t}</option>)}
-          </select>
+          <GlideSelect label="Team" value={team} onChange={setTeam} className="rounded-lg bg-dex-dark"
+            options={[{ value: '', label: 'No team' }, ...Object.keys(TEAMS).map((t) => ({ value: t, label: t }))]} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
             Make my collection public

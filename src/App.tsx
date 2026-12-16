@@ -9,6 +9,7 @@ import Raids from './Raids'
 import Types from './Types'
 import { useSession } from './lib/auth'
 import Detail from './Detail'
+import { GlideSelect } from './GlideSelect'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
 import { TYPES, TYPE_COLOR } from './lib/types'
@@ -45,17 +46,13 @@ export function Home() {
             aria-label="Search Pokémon"
             className="col-span-2 min-w-0 flex-1 rounded-xl bg-dex-panel px-4 py-3 outline-none focus:ring-2 focus:ring-dex-lens"
           />
-          <select
+          <GlideSelect
+            label="Type"
             value={type}
-            onChange={(e) => setType(e.target.value)}
-            aria-label="Type"
-            className="rounded-xl bg-dex-panel px-3 py-2.5 capitalize"
-          >
-            <option value="">All types</option>
-            {TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+            onChange={setType}
+            options={[{ value: '', label: 'All types' }, ...TYPES.map((t) => ({ value: t, label: t }))]}
+            className="rounded-xl bg-dex-panel sm:w-40"
+          />
           <button
             onClick={() => setMissing((m) => !m)}
             aria-pressed={missing}

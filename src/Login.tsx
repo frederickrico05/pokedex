@@ -11,6 +11,8 @@ import { Pokeball } from './Pokeball'
 type Mode = 'in' | 'up' | 'otp'
 const SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined
 const COOLDOWN = 60
+const friendly = (e: { code?: string; message: string }) =>
+  e.code === 'over_email_send_rate_limit' ? 'Too many emails sent. Please wait a while and try again.' : e.message
 
 export default function Login() {
   const session = useSession()
@@ -55,7 +57,7 @@ export default function Login() {
   const sendCode = async () => {
     const { error } = await supabase!.auth.resend({ type: 'signup', email: em, options: { captchaToken: token } })
     freshCaptcha()
-    if (error) return fail(error.message)
+    if (error) return fail(friendly(error))
     setWait(COOLDOWN)
     setMsg({ ok: true, text: `We sent a new code to ${em}.` })
   }
@@ -79,7 +81,7 @@ export default function Login() {
       } else {
         const { data, error } = await supabase.auth.signUp({ email: em, password, options: opts })
         freshCaptcha()
-        if (error) return fail(error.message)
+        if (error) return fail(friendly(error))
         // Supabase answers a sign-up for an already-verified email with a user that has no identities.
         // ponytail: telling the visitor reveals that the email is registered; Turnstile limits bulk probing.
         if (data.user?.identities?.length === 0) {

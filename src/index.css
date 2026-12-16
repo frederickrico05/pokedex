@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dex-red: #e3350d;
+  --color-dex-dark: #0f1220;
+  --color-dex-panel: #1a1f36;
+  --color-dex-lens: #3fa9f5;
+  --font-display: "Press Start 2P", ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--color-dex-dark);
+  color: #e8ecff;
+  font-family: system-ui, sans-serif;
+}
+
+.card { content-visibility: auto; contain-intrinsic-size: 220px; }

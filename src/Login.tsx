@@ -5,11 +5,13 @@ import { Navigate } from 'react-router-dom'
 import { useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
 import { PASSWORD_RULES, isEmail, isOtp, normalizeEmail, passwordOk } from './lib/validate'
+import { OtpInput } from './OtpInput'
 import { Pokeball } from './Pokeball'
 
 type Mode = 'in' | 'up' | 'otp'
 const SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined
 const COOLDOWN = 60
+const OTP_LEN = 6
 
 export default function Login() {
   const session = useSession()
@@ -25,6 +27,8 @@ export default function Login() {
   const [token, setToken] = useState('')
   const [wait, setWait] = useState(0)
   const ts = useRef<TurnstileInstance>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const origin = useRef<Mode>('up')
 
   useEffect(() => {
     if (wait <= 0) return
@@ -32,12 +36,16 @@ export default function Login() {
     return () => clearTimeout(t)
   }, [wait])
 
+  useEffect(() => {
+    if (mode === 'otp' && code.length === OTP_LEN) formRef.current?.requestSubmit()
+  }, [mode, code])
+
   if (session) return <Navigate to="/" replace />
 
   const em = normalizeEmail(email)
   const captchaOk = !SITEKEY || !!token
   const valid =
-    mode === 'otp' ? isOtp(code)
+    mode === 'otp' ? isOtp(code) && code.length === OTP_LEN
     : isEmail(em) && captchaOk && (mode === 'in' ? password.length > 0 : passwordOk(password) && password === confirm)
 
   const fail = (text: string) => { setMsg({ ok: false, text }); setShake((n) => n + 1) }
@@ -60,20 +68,20 @@ export default function Login() {
     try {
       if (mode === 'otp') {
         const { error } = await supabase.auth.verifyOtp({ email: em, token: code, type: 'signup' })
-        if (error) fail('Invalid or expired code.')
+        if (error) { fail('Invalid or expired code.'); setCode('') }
         return // success → AuthProvider sets the session → Navigate above
       }
       const opts = { captchaToken: token }
       if (mode === 'in') {
         const { error } = await supabase.auth.signInWithPassword({ email: em, password, options: opts })
         freshCaptcha()
-        if (error?.code === 'email_not_confirmed') { setMode('otp'); setMsg({ ok: false, text: 'Verify your email first. Request a new code below.' }) }
+        if (error?.code === 'email_not_confirmed') { origin.current = 'in'; setMode('otp'); setMsg({ ok: false, text: 'Verify your email first. Request a new code below.' }) }
         else if (error) fail('Invalid email or password.')
       } else {
         const { error } = await supabase.auth.signUp({ email: em, password, options: opts })
         freshCaptcha()
         if (error) return fail(error.message)
-        setMode('otp'); setWait(COOLDOWN)
+        origin.current = 'up'; setMode('otp'); setWait(COOLDOWN)
         setMsg({ ok: true, text: `If ${em} can be registered, we sent a code to it.` })
       }
     } finally {
@@ -125,16 +133,15 @@ export default function Login() {
                 </div>
               )}
 
-              <form onSubmit={submit} className="space-y-3" noValidate>
+              <form ref={formRef} onSubmit={submit} className="space-y-3" noValidate>
                 {mode === 'otp' ? (
                   <>
-                    <p className="text-sm text-white/70">Enter the code we emailed to <b>{em}</b>.</p>
-                    <input
-                      inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                      placeholder="123456" aria-label="Verification code"
-                      className={`${field} text-center font-display text-lg tracking-[0.4em]`}
-                    />
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-dex-dark px-3 py-2 text-sm">
+                      <span className="min-w-0 truncate text-white/80">✉ {em}</span>
+                      <button type="button" onClick={() => go(origin.current)} className="shrink-0 text-dex-lens">Change</button>
+                    </div>
+                    <p className="text-sm text-white/60">Enter the 6-digit code we emailed you.</p>
+                    <OtpInput value={code} onChange={setCode} length={OTP_LEN} disabled={busy} />
                   </>
                 ) : (
                   <>
@@ -188,16 +195,25 @@ export default function Login() {
               </form>
 
               {mode === 'otp' && (
-                <div className="mt-3 space-y-2 text-center text-sm">
+                <div className="mt-4">
                   {SITEKEY && (
+                    // Hidden unless Cloudflare needs the user to interact; token is used for resend.
                     <Turnstile ref={ts} siteKey={SITEKEY} onSuccess={setToken} onExpire={() => setToken('')}
-                      onError={() => setToken('')} options={{ theme: 'dark', size: 'flexible' }} />
+                      onError={() => setToken('')} options={{ theme: 'dark', appearance: 'interaction-only' }} />
                   )}
-                  <button type="button" onClick={sendCode} disabled={wait > 0 || !captchaOk || !isEmail(em)}
-                    className="text-dex-lens disabled:opacity-40">
-                    {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
+                  <button
+                    type="button" onClick={sendCode} disabled={wait > 0 || !captchaOk || !isEmail(em)}
+                    className="relative w-full overflow-hidden rounded-xl border-2 border-dex-lens/40 py-2.5 text-sm font-bold text-dex-lens transition enabled:hover:bg-dex-lens/10 disabled:text-white/40"
+                  >
+                    {wait > 0 && (
+                      <motion.span aria-hidden className="absolute inset-y-0 left-0 bg-dex-lens/15"
+                        initial={false} animate={{ width: `${(wait / COOLDOWN) * 100}%` }}
+                        transition={{ duration: 1, ease: 'linear' }} />
+                    )}
+                    <span className="relative">
+                      {wait > 0 ? `Resend code in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : !captchaOk ? 'Just a moment…' : '↻ Resend code'}
+                    </span>
                   </button>
-                  <div><button type="button" onClick={() => go('in')} className="text-white/50">← Back</button></div>
                 </div>
               )}
 

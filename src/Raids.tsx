@@ -9,6 +9,7 @@ import type { Mon } from './lib/csv'
 import { edge, myTeam, topCounters } from './lib/counters'
 import { getFeed, type GameEvent, type Raid } from './lib/feed'
 import { getMatchups } from './lib/matchups'
+import { rotations, speciesTypes } from './lib/schedule'
 import { supabase } from './lib/supabase'
 import { Splash } from './Pokeball'
 import { TypeBadge } from './TypeBadge'
@@ -21,29 +22,31 @@ const Pick = ({ dex, sub }: { dex: number; sub: string }) => (
   </li>
 )
 
-function RaidCard({ raid, mons }: { raid: Raid; mons: Mon[] }) {
+type Boss = { name: string; image: string; canBeShiny: boolean; types: string[]; line?: string }
+
+function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
   const [open, setOpen] = useState(false)
-  const types = raid.types.map((t) => t.name)
+  const { types } = boss
   const weak = Object.entries(getMatchups(types)).filter(([, m]) => m > 1).sort((a, b) => b[1] - a[1])
   const mine = open ? myTeam(mons, types) : []
-  const { normal, boosted } = raid.combatPower
 
   return (
     <motion.li layout className="rounded-2xl bg-dex-panel p-4">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
-        <img src={raid.image} alt="" loading="lazy" className="h-16 w-16 object-contain" />
+      <button onClick={() => setOpen((o) => !o)} disabled={!types.length} aria-expanded={open}
+        className="flex w-full items-center gap-3 text-left">
+        <img src={boss.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 object-contain" />
         <div className="min-w-0 flex-1">
-          <div className="font-bold">{raid.name} {raid.canBeShiny && <span title="Can be shiny">✨</span>}</div>
+          <div className="font-bold">{boss.name} {boss.canBeShiny && <span title="Can be shiny">✨</span>}</div>
           <div className="mt-1 flex flex-wrap gap-1">{types.map((t) => <TypeBadge key={t} t={t} />)}</div>
-          <div className="mt-1 text-xs text-white/60">
-            CP {normal.min}–{normal.max} · boosted {boosted.min}–{boosted.max} ({raid.boostedWeather.map((w) => w.name).join(', ')})
-          </div>
+          {boss.line && <div className="mt-1 text-xs text-white/60">{boss.line}</div>}
         </div>
-        <span aria-hidden className="text-dex-lens">{open ? '▲' : '▼'}</span>
+        {!!types.length && <span aria-hidden className="text-dex-lens">{open ? '▲' : '▼'}</span>}
       </button>
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-white/60">
-        Weak to {weak.map(([t]) => <TypeBadge key={t} t={t} />)}
-      </div>
+      {!!weak.length && !!types.length && (
+        <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-white/60">
+          Weak to {weak.map(([t]) => <TypeBadge key={t} t={t} />)}
+        </div>
+      )}
       <AnimatePresence>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
@@ -71,18 +74,50 @@ function RaidCard({ raid, mons }: { raid: Raid; mons: Mon[] }) {
   )
 }
 
-// The boss list can trail a rotation change; the event schedule is dated, so show it alongside.
-function LiveRotation({ events }: { events: GameEvent[] }) {
+const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+// Dated rotations from the event schedule. Accurate on the day a rotation changes.
+function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | 'upcoming'; mons: Mon[] }) {
   const [now] = useState(() => Date.now())
-  const live = events.filter((e) =>
-    e.eventType === 'raid-battles' && e.start && e.end && +new Date(e.start) <= now && +new Date(e.end) > now)
-  if (!live.length) return null
+  const list = rotations(events, 'raid-battles', now).filter((r) => (r.from <= now) === (when === 'now'))
+  const extras = ['raid-hour', 'raid-day'].flatMap((t) => rotations(events, t, now))
+    .filter((r) => when === 'upcoming' || r.from - now < 86_400_000)
+    .sort((a, b) => a.from - b.from)
+
   return (
-    <aside className="mb-4 rounded-2xl border-2 border-dex-lens/40 p-3 text-sm">
-      <h2 className="mb-1 font-display text-[10px] text-dex-lens">LIVE ROTATION</h2>
-      <ul>{live.map((e) => <li key={e.eventID}>{e.name}</li>)}</ul>
-      <p className="mt-1 text-xs text-white/50">The boss list below can lag for a while after a rotation changes.</p>
-    </aside>
+    <>
+      {when === 'upcoming' && !list.length && <p className="text-sm text-white/60">No upcoming raids announced yet.</p>}
+      {list.map((r) => (
+        <section key={`${r.from}-${r.to}`} className="mb-5">
+          <h2 className="font-display text-[10px] leading-relaxed text-dex-lens">{day(r.from)} – {day(r.to)}</h2>
+          <p className="mb-2 text-xs text-white/50">{r.from <= now ? `ends in ${left(r.to - now)}` : `starts in ${left(r.from - now)}`}</p>
+          <ul className="space-y-2">
+            {r.events.flatMap((e) =>
+              (e.extraData?.raidbattles?.bosses ?? []).map((b) => {
+                const tier = /shadow/i.test(e.name) ? 'Shadow raid' : /mega/i.test(e.name) ? 'Mega raid' : '5-star raid'
+                return (
+                  <BossCard key={e.eventID + b.name} mons={mons}
+                    boss={{ ...b, name: e.name.startsWith('Shadow') ? `Shadow ${b.name}` : b.name, types: speciesTypes(b.name), line: tier }} />
+                )
+              }))}
+          </ul>
+        </section>
+      ))}
+      {!!extras.length && (
+        <section className="mb-5">
+          <h2 className="mb-2 font-display text-[10px] text-dex-lens">RAID HOURS & RAID DAYS</h2>
+          <ul className="space-y-1">
+            {extras.flatMap((r) => r.events.map((e) => (
+              <li key={e.eventID} className="rounded-xl bg-dex-panel px-3 py-2 text-sm">
+                <div className="font-bold">{e.name}</div>
+                <div className="text-xs text-white/60">{day(r.from)} · {time(r.from)}–{time(r.to)}</div>
+              </li>
+            )))}
+          </ul>
+        </section>
+      )}
+    </>
   )
 }
 
@@ -127,14 +162,14 @@ function Events({ events }: { events: GameEvent[] }) {
 
 export default function Raids() {
   const uid = useSession()?.user.id
-  const [tab, setTab] = useState<'raids' | 'events'>('raids')
+  const [tab, setTab] = useState<'now' | 'upcoming' | 'events'>('now')
   const raids = useQuery({ queryKey: ['raids'], queryFn: () => getFeed<Raid>('raids'), staleTime: 15 * 60_000 })
   const events = useQuery({ queryKey: ['events'], queryFn: () => getFeed<GameEvent>('events'), staleTime: 15 * 60_000 })
   const mons = useQuery({
     queryKey: ['import', uid], enabled: !!uid && !!supabase,
     queryFn: async () => (await supabase!.from('imports').select('mons').eq('user_id', uid!).maybeSingle()).data?.mons ?? [],
   })
-  const q = tab === 'raids' ? raids : events
+  const q = tab === 'now' ? raids : events
   const tiers = [...new Set(raids.data?.map((r) => r.tier))]
 
   return (
@@ -143,7 +178,7 @@ export default function Raids() {
         <h1 className="font-display text-sm">RAIDS & EVENTS</h1>
       </header>
       <div role="tablist" className="mb-4 inline-flex rounded-lg bg-dex-panel p-1">
-        {(['raids', 'events'] as const).map((t) => (
+        {(['now', 'upcoming', 'events'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className="relative rounded-md px-4 py-1.5 text-sm font-bold capitalize">
             {tab === t && <motion.span layoutId="raidtab" className="absolute inset-0 rounded-md bg-dex-red" />}
@@ -158,12 +193,21 @@ export default function Raids() {
           Couldn't load the feed. <button onClick={() => q.refetch()} className="text-dex-lens">Try again</button>
         </p>
       )}
-      {tab === 'raids' && events.data && <LiveRotation events={events.data} />}
-      {tab === 'raids' && tiers.map((tier) => (
+      {(tab === 'now' || tab === 'upcoming') && events.data && (
+        <Schedule events={events.data} when={tab} mons={mons.data ?? []} />
+      )}
+      {tab === 'now' && !!tiers.length && (
+        <p className="mb-3 text-xs text-white/50">All current bosses below. This list can lag a few hours after a rotation changes.</p>
+      )}
+      {tab === 'now' && tiers.map((tier) => (
         <section key={tier} className="mb-5">
           <h2 className="mb-2 font-display text-[10px] text-dex-lens">{tier.toUpperCase()}</h2>
           <ul className="space-y-2">
-            {raids.data!.filter((r) => r.tier === tier).map((r) => <RaidCard key={r.name} raid={r} mons={mons.data ?? []} />)}
+            {raids.data!.filter((r) => r.tier === tier).map((r) => {
+              const { normal, boosted } = r.combatPower
+              const line = `CP ${normal.min}–${normal.max} · boosted ${boosted.min}–${boosted.max} (${r.boostedWeather.map((w) => w.name).join(', ')})`
+              return <BossCard key={r.name} mons={mons.data ?? []} boss={{ ...r, types: r.types.map((t) => t.name), line }} />
+            })}
           </ul>
         </section>
       ))}

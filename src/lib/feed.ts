@@ -10,6 +10,7 @@ export type Raid = {
 export type GameEvent = {
   eventID: string; name: string; heading: string; eventType: string
   link: string; image: string; start: string | null; end: string | null
+  extraData?: { raidbattles?: { bosses: { name: string; image: string; canBeShiny: boolean }[] } }
 }
 
 export async function getFeed<T>(file: 'raids' | 'events'): Promise<T[]> {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
 import { Splash } from './Pokeball'
@@ -8,12 +8,47 @@ import Profile from './Profile'
 import Raids from './Raids'
 import Types from './Types'
 import { useSession } from './lib/auth'
+import SpringCheck from './components/SpringCheck'
 import Detail from './Detail'
 import { GlideSelect } from './GlideSelect'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
 import { TYPES, TYPE_COLOR } from './lib/types'
 import { useCollection } from './lib/useCollection'
+
+// Memoized: without this, one catch re-renders all 1025 cards.
+const Card = memo(function Card({ p, caught, onToggle }: { p: (typeof pokemon)[number]; caught: boolean; onToggle: (id: number) => void }) {
+  return (
+    <motion.div
+      whileHover={{ y: -4 }}
+      className="card relative rounded-2xl bg-dex-panel p-3"
+      style={{ opacity: caught ? 1 : 0.55 }}
+    >
+      <SpringCheck
+        label="" strike="none" boxSize={28} boxRadius={14} fillColor="#e3350d" checkColor="#ffffff"
+        checked={caught} onChange={() => onToggle(p.id)}
+        ariaLabel={`Caught ${p.name}`}
+        className="!absolute right-2 top-0 z-[1] !gap-0"
+      />
+      <Link to={`/pokemon/${p.id}`} className="block">
+      <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
+      <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28" />
+      <div className="mt-1 text-sm font-semibold capitalize">{p.name}</div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {p.types.map((t) => (
+          <span
+            key={t}
+            className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-black"
+            style={{ background: TYPE_COLOR[t] }}
+          >
+            {t}
+          </span>
+        ))}
+      </div>
+      </Link>
+    </motion.div>
+  )
+})
 
 export function Home() {
   const [q, setQ] = useState('')
@@ -22,6 +57,10 @@ export function Home() {
   const session = useSession()
   const { data, toggle } = useCollection(session?.user.id)
   const open = useMatch('/pokemon/:id')?.params.id
+  // A stable callback that still calls the latest toggle, so memoized cards don't re-render.
+  const latest = useRef(toggle)
+  latest.current = toggle
+  const onToggle = useCallback((id: number) => latest.current(id, 'caught'), [])
 
   const list = useMemo(
     () =>
@@ -70,40 +109,9 @@ export function Home() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {list.map((p) => {
-          const f = data[p.id] ?? {}
-          return (
-            <motion.div
-              key={p.id}
-              whileHover={{ y: -4 }}
-              className="card relative rounded-2xl bg-dex-panel p-3"
-              style={{ opacity: f.caught ? 1 : 0.55 }}
-            >
-              <button
-                onClick={() => toggle(p.id, 'caught')}
-                aria-pressed={!!f.caught}
-                aria-label={`${p.name}: mark ${f.caught ? 'not caught' : 'caught'}`}
-                className={`absolute right-2 top-2 z-[1] h-7 w-7 rounded-full border-2 ${f.caught ? 'border-white bg-dex-red' : 'border-white/40 bg-dex-dark'}`}
-              />
-              <Link to={`/pokemon/${p.id}`} className="block">
-              <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
-              <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28" />
-              <div className="mt-1 text-sm font-semibold capitalize">{p.name}</div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {p.types.map((t) => (
-                  <span
-                    key={t}
-                    className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-black"
-                    style={{ background: TYPE_COLOR[t] }}
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-              </Link>
-            </motion.div>
-          )
-        })}
+        {list.map((p) => (
+          <Card key={p.id} p={p} caught={!!data[p.id]?.caught} onToggle={onToggle} />
+        ))}
       </div>
 
       <AnimatePresence>

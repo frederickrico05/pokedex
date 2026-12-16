@@ -8,6 +8,7 @@ import { ivPercent, parseExport, type Mon } from './lib/csv'
 import { supabase } from './lib/supabase'
 import { useCollection } from './lib/useCollection'
 import { GlideSelect } from './GlideSelect'
+import SwipeToast from './components/SwipeToast'
 import { Pokeball } from './Pokeball'
 
 const TEAMS: Record<string, string> = { mystic: '#3b82f6', valor: '#ef4444', instinct: '#facc15' }
@@ -38,7 +39,9 @@ export default function Profile() {
   const [isPublic, setPublic] = useState(false)
   const [mons, setMons] = useState<Mon[]>([])
   const [msg, setMsg] = useState('')
-  const [importMsg, setImportMsg] = useState('')
+  const [importMsg, setImport] = useState<{ id: number; ok: boolean; text: string } | null>(null)
+  // A new id restarts the toast and its timer, even for a repeated message.
+  const setImportMsg = (text: string | null, ok = false) => setImport(text === null ? null : { id: Date.now(), ok, text })
   const [dragging, setDragging] = useState(false)
 
   // A file dropped just outside the box would otherwise make the browser open it and leave the app.
@@ -83,7 +86,7 @@ export default function Profile() {
     if (error) return setImportMsg(`Could not save: ${error.message}`)
     setMons(found)
     markCaught([...new Set(found.map((m) => m.dex))])
-    setImportMsg(`Imported ${found.length} Pokémon.`)
+    setImportMsg(`Imported ${found.length} Pokémon.`, true)
   }
 
   const caught = pokemon.filter((p) => data[p.id]?.caught)
@@ -138,7 +141,6 @@ export default function Profile() {
           <input type="file" accept=".csv,text/csv" className="sr-only"
             onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
-        {importMsg && <p role="status" className="mt-2 text-sm text-dex-lens">{importMsg}</p>}
         {best.length > 0 && (
           <>
             <h3 className="mb-2 mt-4 text-sm font-bold">Your best ({best.length} of {mons.length})</h3>
@@ -158,6 +160,15 @@ export default function Profile() {
           </>
         )}
       </section>
+
+      {importMsg && (
+        <SwipeToast
+          key={importMsg.id} title={importMsg.ok ? 'Import complete' : 'Import problem'} description={importMsg.text}
+          icon={<span aria-hidden>{importMsg.ok ? '✅' : '⚠️'}</span>}
+          background="#1a1f36" color="#e8ecff" fuseColor={importMsg.ok ? '#3fa9f5' : '#e3350d'}
+          duration={6000} onClose={() => setImport(null)}
+        />
+      )}
 
       <section className={card}>
         <h2 className="mb-3 font-display text-[10px] text-dex-lens">EDIT TRAINER</h2>

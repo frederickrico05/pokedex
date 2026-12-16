@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { useNavigate } from 'react-router-dom'
+import SpringCheck from './components/SpringCheck'
 import pokemon from './data/pokemon.json'
 import { art } from './lib/art'
 import { getMatchups, group } from './lib/matchups'
@@ -44,12 +45,13 @@ export default function Detail({
 
         <div className="mt-4 flex gap-2">
           {(['caught', 'shiny'] as const).map((f) => (
-            <button
-              key={f} onClick={() => toggle(p.id, f)} aria-pressed={!!flags[f]}
-              className={`flex-1 rounded-lg py-2 text-sm font-bold capitalize ${flags[f] ? 'bg-dex-red' : 'bg-dex-dark'}`}
-            >
-              {f}
-            </button>
+            <div key={f} className="flex flex-1 justify-center rounded-lg bg-dex-dark">
+              <SpringCheck
+                label={f === 'caught' ? 'Caught' : 'Shiny'} strike="none" fontSize={14} boxSize={24} boxRadius={12}
+                fillColor={f === 'caught' ? '#e3350d' : '#f7d02c'} checkColor={f === 'caught' ? '#ffffff' : '#111111'}
+                doneOpacity={1} checked={!!flags[f]} onChange={() => toggle(p.id, f)}
+              />
+            </div>
           ))}
         </div>
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import SpringCheck from './components/SpringCheck'
 import { art } from './lib/art'
+import { TYPES } from './lib/types'
 import type { Flags } from './lib/useCollection'
 import { attack, byId, evolution, forms, moveName } from './lib/go'
 import { getMatchups, group } from './lib/matchups'
@@ -108,17 +109,42 @@ export default function Detail({
           </>
         )}
 
-        <h3 className="mt-5 font-display text-[10px] text-dex-lens">WEAK / RESISTS (Pokémon GO)</h3>
-        <div className="mt-2 space-y-2">
-          {groups.map(([m, types]) => (
-            <div key={m} className="flex items-center gap-2">
-              <span className={`w-14 shrink-0 text-sm font-bold ${m > 1 ? 'text-red-400' : 'text-green-400'}`}>
-                {m}×
-              </span>
-              <div className="flex flex-wrap gap-1">{types.map((t) => <Badge key={t} t={t} />)}</div>
+        {([
+          ['WEAK TO', 'Takes more damage from', groups.filter(([m]) => m > 1), 'border-red-400/50', 'text-red-400'],
+          ['RESISTS', 'Takes less damage from', groups.filter(([m]) => m < 1), 'border-green-400/50', 'text-green-400'],
+        ] as const).map(([title, hint, rows, border, color]) => !!rows.length && (
+          <section key={title} className={`mt-3 rounded-xl border-2 p-3 ${border}`}>
+            <h3 className={`font-display text-[10px] ${color}`}>{title}</h3>
+            <p className="mt-1 text-[11px] text-white/50">{hint}</p>
+            <div className="mt-2 space-y-2">
+              {rows.map(([m, types]) => (
+                <div key={m} className="flex items-center gap-2">
+                  <span className={`w-14 shrink-0 text-sm font-bold ${color}`}>{m}×</span>
+                  <div className="flex flex-wrap gap-1">{types.map((t) => <Badge key={t} t={t} />)}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </section>
+        ))}
+
+        <section className="mt-3 rounded-xl border-2 border-dex-lens/50 p-3">
+          <h3 className="font-display text-[10px] text-dex-lens">STRONG AGAINST</h3>
+          <p className="mt-1 text-[11px] text-white/50">Its own-type moves deal 1.6× to</p>
+          <div className="mt-2 space-y-2">
+            {p.types.map((own) => {
+              const hits = TYPES.filter((t) => (getMatchups([t])[own] ?? 1) > 1)
+              return (
+                <div key={own} className="flex items-center gap-2">
+                  <span className="w-14 shrink-0 text-xs font-bold capitalize">{own}</span>
+                  <span aria-hidden className="text-white/40">→</span>
+                  <div className="flex flex-wrap gap-1">
+                    {hits.length ? hits.map((t) => <Badge key={t} t={t} />) : <span className="text-xs text-white/50">nothing</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
       </motion.div>
     </motion.div>
   )

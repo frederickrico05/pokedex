@@ -58,7 +58,7 @@ export default function Login() {
     freshCaptcha()
     if (error) return fail(error.message)
     setWait(COOLDOWN)
-    setMsg({ ok: true, text: `We sent a code to ${em}.` })
+    setMsg({ ok: true, text: `If ${em} still needs verifying, a new code is on its way. Already verified? Log in instead.` })
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -82,7 +82,7 @@ export default function Login() {
         freshCaptcha()
         if (error) return fail(error.message)
         origin.current = 'up'; setMode('otp'); setWait(COOLDOWN)
-        setMsg({ ok: true, text: `If ${em} can be registered, we sent a code to it.` })
+        setMsg({ ok: true, text: `If ${em} is new, we sent a code to it. Already have an account? Press Change, then Log in.` })
       }
     } finally {
       setBusy(false)

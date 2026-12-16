@@ -53,9 +53,9 @@ const rank = (list: (Attack | null)[]) =>
   list.filter((a): a is Attack => !!a).sort((a, b) => b.score - a.score)
 
 /** Six strongest counters: one form per species and one Mega at most, as in a real lobby. */
-export function topCounters(boss: string[], n = 6): Attack[] {
+export function topCounters(boss: string[], n = 6, allow: (f: Form) => boolean = () => true): Attack[] {
   const team: Attack[] = []
-  for (const a of rank(forms.map((f) => attack(f, boss)))) {
+  for (const a of rank(forms.filter(allow).map((f) => attack(f, boss)))) {
     if (team.some((t) => t.form.dex === a.form.dex || (isMega(t.form) && isMega(a.form)))) continue
     team.push(a)
     if (team.length === n) break

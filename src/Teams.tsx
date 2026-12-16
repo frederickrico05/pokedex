@@ -1,26 +1,37 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { GlideSelect } from './GlideSelect'
+import { art } from './lib/art'
 import { useSession } from './lib/auth'
-import { bestRank, byType, findForm, moveName, multiplier, myTeam, topCounters } from './lib/go'
 import type { Mon } from './lib/csv'
 import { getFeed, type GameEvent } from './lib/feed'
+import { bestRank, byType, findForm, moveName, multiplier, myTeam } from './lib/go'
+import { howToGet, ownedTeam, plan, type Boss, type Status } from './lib/plan'
 import { raidBosses } from './lib/schedule'
 import { supabase } from './lib/supabase'
 import { TYPES } from './lib/types'
+import { useCollection } from './lib/useCollection'
 import MyBuild from './MyBuild'
 import { Pick } from './Raids'
 import { TypeBadge } from './TypeBadge'
 
 const card = 'mb-4 rounded-2xl bg-dex-panel p-4'
-const heading = 'mb-3 font-display text-[10px] text-dex-lens'
-const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+const heading = 'mb-3 font-display text-[10px] leading-relaxed text-dex-lens'
+const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+const name = (dex: number) => (pokemon[dex - 1]?.name ?? '?').replace(/^./, (c) => c.toUpperCase())
+const BADGE: Record<Status, [string, string]> = {
+  have: ['✓ Have', 'text-green-400'], upgrade: ['↑ Upgrade', 'text-yellow-300'], need: ['✗ Need', 'text-red-400'],
+}
+const TABS = [['plan', 'My plan'], ['grind', 'To grind'], ['tools', 'Tools']] as const
 
 export default function Teams() {
   const uid = useSession()?.user.id
+  const { data: flags } = useCollection(uid)
   const [now] = useState(() => Date.now())
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('plan')
   const [picked, setPicked] = useState('')
   const [type, setType] = useState('dragon')
   const events = useQuery({ queryKey: ['events'], queryFn: () => getFeed<GameEvent>('events'), staleTime: 15 * 60_000 })
@@ -30,84 +41,162 @@ export default function Teams() {
       (await supabase!.from('imports').select('mons').eq('user_id', uid!).maybeSingle()).data?.mons ?? [],
   })
 
-  const bosses = raidBosses(events.data ?? [], now).flatMap((b) => {
-    const p = findForm(b.name)
-    return p ? [{ ...b, p, key: `${b.name}|${b.from}` }] : []
+  const bosses: Boss[] = raidBosses(events.data ?? [], now).flatMap((b) => {
+    const form = findForm(b.name)
+    return form ? [{ ...b, form }] : []
   })
-  const boss = bosses.find((b) => b.key === picked) ?? bosses[0]
-  const mine = boss ? myTeam(mons.data ?? [], boss.p.types) : []
-  // Worth raiding for: ranks in the top 15 attackers of one of its types.
-  const goals = bosses
-    .map((b) => ({ ...b, ...bestRank(b.p) }))
-    .filter((g) => g.rank > 0 && g.rank <= 15)
-    .sort((a, b) => a.from - b.from || a.rank - b.rank)
+  // What you own: catch ticks plus anything in your CSV upload.
+  const owned = new Set([
+    ...Object.entries(flags).filter(([, f]) => f.caught).map(([id]) => +id),
+    ...(mons.data ?? []).map((m) => m.dex),
+  ])
+  const { entries, grind } = plan(bosses, owned)
+  // Everything already live goes in one group (0), then one per start date.
+  const group = (from: number) => (from <= now ? 0 : from)
+  const dates = [...new Set(entries.map((e) => group(e.boss.from)))].sort((a, b) => a - b)
+  const boss = bosses.find((b) => `${b.name}|${b.from}` === picked) ?? bosses[0]
+  const worth = bosses.map((b) => ({ ...b, ...bestRank(b.form) })).filter((g) => g.rank > 0 && g.rank <= 15)
+  const when = (from: number, to?: number) => (from <= now ? (to ? `now, until ${day(to)}` : 'now') : day(from))
+
+  // With CP from an upload, rank your actual Pokémon; otherwise the species you've ticked.
+  const yours = (types: string[]) => {
+    const fromUpload = myTeam(mons.data ?? [], types)
+    return fromUpload.length
+      ? fromUpload.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${multiplier(pokemon[m.dex - 1].types, types).toFixed(1)}×`} />)
+      : ownedTeam(owned, types).map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={moveName(a.charged)} />)
+  }
 
   return (
     <div className="mx-auto max-w-2xl p-4">
       <h1 className="mb-4 border-b-4 border-dex-red pb-3 font-display text-sm">TEAMS & GOALS</h1>
+      <div role="tablist" className="mb-4 inline-flex rounded-lg bg-dex-panel p-1">
+        {TABS.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className="relative rounded-md px-4 py-1.5 text-sm font-bold">
+            {tab === id && <motion.span layoutId="teamtab" className="absolute inset-0 rounded-md bg-dex-red" />}
+            <span className="relative">{label}</span>
+          </button>
+        ))}
+      </div>
 
       {events.isError && <p className="mb-4 text-sm text-red-400">Couldn't load the raid schedule.</p>}
       {events.isPending && <p className="mb-4 text-sm text-white/60">Loading raids…</p>}
+      {!owned.size && tab !== 'tools' && (
+        <p className="mb-4 rounded-xl bg-dex-panel p-3 text-sm text-white/70">
+          I don't know what you own yet. Tick Pokémon in the <Link to="/" className="text-dex-lens">Pokédex</Link> or{' '}
+          <Link to="/profile" className="text-dex-lens">upload your list</Link> and this fills in.
+        </p>
+      )}
 
-      {boss && (
-        <section className={card}>
-          <h2 className={heading}>RAID TEAM BUILDER</h2>
-          <GlideSelect label="Raid boss" value={boss.key} onChange={setPicked} className="rounded-lg bg-dex-dark"
-            options={bosses.map((b) => ({ value: b.key, label: `${b.name} · ${b.from <= now ? 'now' : day(b.from)}` }))} />
-          <div className="mt-3 flex items-center gap-3">
-            <img src={boss.image} alt="" className="h-16 w-16 object-contain" />
-            <div className="flex flex-wrap gap-1">{boss.p.types.map((t) => <TypeBadge key={t} t={t} />)}</div>
-          </div>
-          <h3 className="mb-2 mt-3 text-sm font-bold">Recommended team</h3>
-          <ul className="grid grid-cols-3 gap-2">
-            {topCounters(boss.p.types).map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`${moveName(a.fast)} · ${moveName(a.charged)}`} />)}
-          </ul>
-          <h3 className="mb-2 mt-3 text-sm font-bold">From your Pokémon</h3>
-          {mine.length ? (
-            <ul className="grid grid-cols-3 gap-2">
-              {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${multiplier(pokemon[m.dex - 1].types, boss.p.types).toFixed(1)}×`} />)}
+      {tab === 'plan' && dates.map((from) => {
+        const list = entries.filter((e) => group(e.boss.from) === from)
+        return (
+          <section key={from} className={card}>
+            <h2 className={heading}>{from ? day(from).toUpperCase() : 'RAIDING NOW'}</h2>
+            {list.map(({ boss: b, picks }) => {
+              const team = yours(b.form.types)
+              return (
+                <details key={b.name} className="border-t border-white/10 py-2 first-of-type:border-0" open={!from}>
+                  <summary className="flex cursor-pointer items-center gap-3">
+                    <img src={b.image} alt="" loading="lazy" className="h-12 w-12 object-contain" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold">{b.name}</span>
+                      <span className="block text-xs text-white/60">
+                        {from ? `${day(b.from)} – ${day(b.to)}` : `until ${day(b.to)}`} ·{' '}
+                        {picks.filter((p) => p.status === 'have').length}/6 ready
+                      </span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1">{b.form.types.map((t) => <TypeBadge key={t} t={t} />)}</span>
+                  </summary>
+                  <h3 className="mb-2 mt-3 text-sm font-bold">Your team</h3>
+                  {team.length
+                    ? <ul className="grid grid-cols-3 gap-2">{team}</ul>
+                    : <p className="text-xs text-white/60">Nothing you own hits this boss hard yet.</p>}
+                  <h3 className="mb-2 mt-3 text-sm font-bold">Best team, and what's pending</h3>
+                  <ul className="grid grid-cols-3 gap-2">
+                    {picks.map((p) => (
+                      <li key={p.form.id} className="rounded-lg bg-dex-dark p-2 text-center text-xs">
+                        <img src={art(p.form.dex)} alt="" loading="lazy" className="mx-auto h-12 w-12 object-contain" />
+                        <div className="break-words font-bold">{p.form.name}</div>
+                        <div className={BADGE[p.status][1]}>{BADGE[p.status][0]}</div>
+                        <div className="text-white/50">{moveName(p.charged)}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )
+            })}
+          </section>
+        )
+      })}
+
+      {tab === 'grind' && !!events.data && (
+        <>
+          <section className={card}>
+            <h2 className={heading}>GRIND THESE FIRST</h2>
+            <ol className="space-y-2">
+              {grind.slice(0, 12).map((g, i) => {
+                const raid = bosses.find((b) => b.form.dex === g.form.dex)
+                const how = howToGet(g.form, raid, name)
+                return (
+                  <li key={g.form.id} className="flex items-center gap-3 rounded-lg bg-dex-dark p-2">
+                    <span className="w-5 shrink-0 text-center font-display text-[10px] text-white/50">{i + 1}</span>
+                    <img src={art(g.form.dex)} alt="" loading="lazy" className="h-12 w-12 object-contain" />
+                    <div className="min-w-0 flex-1 text-xs">
+                      <div className="text-sm font-bold">{g.form.name}</div>
+                      <div className="text-dex-lens">{how === 'raid' ? `In raids ${when(raid!.from, raid!.to)}` : how}</div>
+                      <div className="text-white/60">
+                        Helps vs {g.bosses.slice(0, 3).join(', ')}{g.bosses.length > 3 ? ` +${g.bosses.length - 3}` : ''} · first needed {when(g.first)}
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {!grind.length && <p className="text-sm text-white/60">You have everything recommended for the announced raids.</p>}
+          </section>
+
+          <section className={card}>
+            <h2 className={heading}>RAIDS WORTH DOING</h2>
+            <ul className="space-y-2">
+              {worth.map((g) => (
+                <li key={`${g.name}|${g.from}`} className="flex items-center gap-3 rounded-lg bg-dex-dark p-2">
+                  <img src={g.image} alt="" loading="lazy" className="h-12 w-12 object-contain" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold">{g.name} {owned.has(g.form.dex) && <span className="text-xs text-green-400">✓</span>}</div>
+                    <div className="text-xs text-white/60">#{g.rank} <span className="capitalize">{g.type}</span> attacker</div>
+                  </div>
+                  <span className="shrink-0 text-xs text-dex-lens">{when(g.from, g.to)}</span>
+                </li>
+              ))}
             </ul>
-          ) : (
-            <p className="text-xs text-white/60">
-              {mons.data?.length ? 'None of your imported Pokémon hit this boss hard.' : <>
-                <Link to="/profile" className="text-dex-lens">Upload your Pokémon</Link> to see this.</>}
-            </p>
+          </section>
+        </>
+      )}
+
+      {tab === 'tools' && (
+        <>
+          {boss && (
+            <section className={card}>
+              <h2 className={heading}>CHECK A BOSS</h2>
+              <GlideSelect label="Raid boss" value={`${boss.name}|${boss.from}`} onChange={setPicked} className="rounded-lg bg-dex-dark"
+                options={bosses.map((b) => ({ value: `${b.name}|${b.from}`, label: `${b.name} · ${when(b.from)}` }))} />
+            </section>
           )}
-        </section>
+          <MyBuild boss={boss?.form} />
+          <section className={card}>
+            <h2 className={heading}>BEST ATTACKERS BY TYPE</h2>
+            <GlideSelect label="Attacker type" value={type} onChange={setType} className="mb-3 rounded-lg bg-dex-dark"
+              options={TYPES.map((t) => ({ value: t, label: t }))} />
+            <ul className="grid grid-cols-3 gap-2">
+              {byType(type).slice(0, 9).map((a, i) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`#${i + 1} · ${moveName(a.charged)}`} />)}
+            </ul>
+          </section>
+        </>
       )}
-
-      <MyBuild boss={boss?.p} />
-
-      {!!events.data && (
-        <section className={card}>
-          <h2 className={heading}>GOALS: WORTH RAIDING FOR</h2>
-          {!goals.length && <p className="text-sm text-white/60">No standout attackers in the announced raids.</p>}
-          <ul className="space-y-2">
-            {goals.map((g) => (
-              <li key={g.key} className="flex items-center gap-3 rounded-lg bg-dex-dark p-2">
-                <img src={g.image} alt="" loading="lazy" className="h-12 w-12 object-contain" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold">{g.name}</div>
-                  <div className="text-xs text-white/60">#{g.rank} <span className="capitalize">{g.type}</span> attacker</div>
-                </div>
-                <span className="shrink-0 text-xs text-dex-lens">{g.from <= now ? `now, until ${day(g.to)}` : `${day(g.from)} – ${day(g.to)}`}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className={card}>
-        <h2 className={heading}>BEST ATTACKERS BY TYPE</h2>
-        <GlideSelect label="Attacker type" value={type} onChange={setType} className="mb-3 rounded-lg bg-dex-dark"
-          options={TYPES.map((t) => ({ value: t, label: t }))} />
-        <ul className="grid grid-cols-3 gap-2">
-          {byType(type).slice(0, 9).map((a, i) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`#${i + 1} · ${moveName(a.charged)}`} />)}
-        </ul>
-      </section>
 
       <p className="text-center text-[11px] text-white/40">
-        Estimates from Pokémon GO stats and moves. They ignore dodging and weather. Game data: PvPoke and PokeMiners.
+        Estimates from Pokémon GO stats and moves. They ignore dodging and weather.
         Raid data: <a className="underline" href="https://leekduck.com" target="_blank" rel="noreferrer">LeekDuck.com</a> via ScrapedDuck.
       </p>
     </div>

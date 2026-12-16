@@ -13,6 +13,7 @@ A fan-made Pokémon GO companion, as a website and an Android app: **[pokedex.fr
 - Current and upcoming raids with dates, plus calendar reminders
 - Raid team builder: recommended counters, your own team, and Pokémon worth raiding for
 - Great, Ultra and Master League rankings
+- A private goals roadmap: paste Markdown, tick it off, and see which raids match your list
 - Interactive type chart
 - Catch and shiny tracker with progress by generation, and an opt-in leaderboard
 - Raid notifications: web push on the website, on-device reminders in the Android app
@@ -33,7 +34,7 @@ npm run dev
 npm test
 ```
 
-Database setup: run `supabase/schema.sql`, `supabase/imports.sql` and `supabase/leaderboard.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
+Database setup: run `supabase/schema.sql`, `supabase/imports.sql`, `supabase/leaderboard.sql` and `supabase/roadmaps.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
 
 Web push needs a VAPID key pair: the public key in `wrangler.jsonc` and `.env.production`, the private key as the `VAPID_PRIVATE_JWK` Worker secret. Subscriptions are kept in Workers KV.
 

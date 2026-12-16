@@ -9,6 +9,7 @@ const NAV = [
   { to: '/', icon: '📕', label: 'Pokédex' },
   { to: '/raids', icon: '⚔️', label: 'Raids & events' },
   { to: '/teams', icon: '🎯', label: 'Teams & goals' },
+  { to: '/roadmap', icon: '📋', label: 'My roadmap' },
   { to: '/pvp', icon: '🏆', label: 'PvP rankings' },
   { to: '/leaderboard', icon: '🥇', label: 'Leaderboard' },
   { to: '/types', icon: '🔥', label: 'Type chart' },

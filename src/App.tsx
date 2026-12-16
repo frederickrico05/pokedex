@@ -17,6 +17,7 @@ import { TYPES } from './lib/types'
 import { TypeBadge } from './TypeBadge'
 
 // Loaded on first visit: they carry the Pokémon GO data, which the grid doesn't need.
+const Roadmap = lazy(() => import('./Roadmap'))
 const Leaderboard = lazy(() => import('./Leaderboard'))
 const Detail = lazy(() => import('./Detail'))
 const Profile = lazy(() => import('./Profile'))
@@ -131,6 +132,7 @@ export default function App() {
           <Route path="/raids" element={<Raids />} />
           <Route path="/teams" element={<Teams />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/roadmap" element={<Roadmap />} />
           <Route path="/pvp" element={<Pvp />} />
           <Route path="/types" element={<Types />} />
           <Route path="/profile" element={<Profile />} />

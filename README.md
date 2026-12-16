@@ -1,29 +1,82 @@
+<div align="center">
+
+<img src="public/icon-192.png" width="96" alt="">
+
 # Pokédex GO
 
-A fan-made Pokémon GO companion, as a website and an Android app: **[pokedex.fredrico.dev](https://pokedex.fredrico.dev)**
+**A Pokémon GO companion that turns raid schedules into a plan: what you can field today, what you're missing, and what to grind next.**
 
-| Pokédex | Detail | Raids | Teams | PvP |
-|---|---|---|---|---|
-| ![Pokédex grid](docs/pokedex.png) | ![Pokémon detail](docs/detail.png) | ![Raid schedule](docs/raids.png) | ![Team builder](docs/teams.png) | ![PvP rankings](docs/pvp.png) |
+[![Live site](https://img.shields.io/badge/Live_site-pokedex.fredrico.dev-e3350d?style=for-the-badge)](https://pokedex.fredrico.dev)
+[![Download APK](https://img.shields.io/badge/Android-Download_APK-3fa9f5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/frederickrico05/pokedex/releases/latest/download/pokedex-go.apk)
 
-## Features
+[![Test and deploy](https://github.com/frederickrico05/pokedex/actions/workflows/deploy.yml/badge.svg)](https://github.com/frederickrico05/pokedex/actions/workflows/deploy.yml)
+![React](https://img.shields.io/badge/React_19-20232a?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-0f172a?logo=tailwindcss)
+![Supabase](https://img.shields.io/badge/Supabase-1c1c1c?logo=supabase)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-f38020?logo=cloudflare&logoColor=white)
+![Capacitor](https://img.shields.io/badge/Capacitor-119eff?logo=capacitor&logoColor=white)
 
-- All 1025 species, searchable by name, type and generation
-- Pokémon GO stats, best moveset, evolution chain and type weaknesses
-- Current and upcoming raids with dates, plus calendar reminders
-- Raid team builder: recommended counters, your own team, and Pokémon worth raiding for
-- Great, Ultra and Master League rankings
-- A private goals roadmap: paste Markdown, tick it off, and see which raids match your list
-- Interactive type chart
-- Catch and shiny tracker with progress by generation, and an opt-in leaderboard
-- Raid notifications: web push on the website, on-device reminders in the Android app
-- Optional CSV import of your own Pokémon (IVs and CP)
-- Email sign-up with a 6-digit code, password reset and Cloudflare Turnstile
-- Installable web app with offline pages, and an Android APK
+<img src="docs/landing.png" alt="Pokédex GO landing page" width="820">
 
-## Stack
+</div>
 
-React, TypeScript, Vite, Tailwind CSS, Motion, React Bits, TanStack Query, Supabase (Auth, Postgres, Row Level Security), Cloudflare Workers, Capacitor.
+## Screens
+
+| Pokédex | Details | Raids | Raid plan | PvP |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/pokedex.png" width="170" alt="Pokédex grid"> | <img src="docs/detail.png" width="170" alt="Pokémon details"> | <img src="docs/raids.png" width="170" alt="Raid schedule"> | <img src="docs/teams.png" width="170" alt="Raid plan"> | <img src="docs/pvp.png" width="170" alt="PvP rankings"> |
+
+## What it does
+
+| | |
+|---|---|
+| 📕 **Pokédex** | 1025 species with Pokémon GO stats, best moveset, evolution chain and type weaknesses |
+| ⚔️ **Raids** | Current and upcoming bosses by date, raid hours, raid days and events |
+| 🎯 **Raid plan** | Your best team per boss, what's still pending, and a ranked grind list |
+| 📋 **Roadmap** | Paste your goals as Markdown, tick them off, and see which raids match your list |
+| 🏆 **PvP** | Great, Ultra and Master League rankings |
+| ✅ **Tracker** | Caught and shiny progress by generation, CSV import, opt-in leaderboard |
+| 🔔 **Reminders** | Web push on the website, on-device notifications on Android |
+| 🔥 **Type chart** | Pokémon GO's multipliers, attacking and defending |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W[Web app / PWA]
+    A["Android app<br/>(Capacitor)"]
+  end
+  subgraph Cloudflare
+    CF[Worker + static assets]
+    KV[("KV: push subscriptions")]
+    CRON(("Cron, every 30 min"))
+  end
+  SB[("Supabase<br/>Auth + Postgres with RLS")]
+  FEED["LeekDuck feed<br/>via ScrapedDuck"]
+  SNAP["PvPoke + PokeMiners<br/>build-time snapshot"]
+
+  W --> CF
+  W --> SB
+  A --> SB
+  W --> FEED
+  A --> FEED
+  CRON --> CF
+  CF --> KV
+  CF -. web push .-> W
+  SNAP -. bundled .-> W
+  SNAP -. bundled .-> A
+```
+
+## Engineering highlights
+
+- **Counter engine.** Every released form and moveset is scored as charge-cycle DPS × bulk^¼ with Pokémon GO move data, then built into a legal team: one per species, one Mega at most. It's a guide, not a battle simulator: it ignores dodging and weather.
+- **Accounts.** Email with a 6-digit code, password reset, Cloudflare Turnstile, and Row Level Security on every user table.
+- **Web push without a push library.** Payload-less pushes signed with VAPID through WebCrypto, matched to each subscriber's time zone. The endpoint accepts only real browser push services, from signed-in users.
+- **Fast with 1025 cards.** Memoized cards, `content-visibility`, lazy-loaded routes and game data.
+- **Local first.** Catches save on the device immediately and sync to the account.
+- **Automated releases.** Tests and build on every push; a `v*` tag builds the APK and publishes a GitHub release.
 
 ## Run it
 
@@ -34,23 +87,20 @@ npm run dev
 npm test
 ```
 
-Database setup: run `supabase/schema.sql`, `supabase/imports.sql`, `supabase/leaderboard.sql` and `supabase/roadmaps.sql` in the Supabase SQL editor, and paste the files in `supabase/templates/` into the matching email templates.
+<details>
+<summary><b>Backend setup</b></summary>
 
-Web push needs a VAPID key pair: the public key in `wrangler.jsonc` and `.env.production`, the private key as the `VAPID_PRIVATE_JWK` Worker secret. Subscriptions are kept in Workers KV.
+1. In the Supabase SQL editor, run `supabase/schema.sql`, `imports.sql`, `leaderboard.sql` and `roadmaps.sql`.
+2. Paste the files in `supabase/templates/` into the matching email templates.
+3. For web push, create a VAPID key pair: the public key goes in `wrangler.jsonc` and `.env.production`, the private key in the `VAPID_PRIVATE_JWK` Worker secret.
+4. `npm run deploy` publishes to Cloudflare. To deploy from CI instead, add the `CLOUDFLARE_API_TOKEN` repository secret.
 
 Refresh the game data with `npm run data` and `npm run data:go`.
 
-## Releases
+</details>
 
-- **Web:** a push to `main` runs the tests and build. It also deploys if the `CLOUDFLARE_API_TOKEN` repository secret is set; otherwise run `npm run deploy`.
-- **Android:** push a `v*` tag, and GitHub Actions attaches the APK to a release.
+## Credits
 
-## How the counters are estimated
-
-For each moveset: damage per second over one charge cycle, times bulk to the power of ¼, using level-40 perfect IVs and Pokémon GO move data. It ignores dodging, weather and relobbies, so treat it as a guide.
-
-## Data and credits
-
-[PvPoke](https://github.com/pvpoke/pvpoke) (MIT), [PokeMiners](https://github.com/PokeMiners/game_masters), [LeekDuck](https://leekduck.com) via [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck), and [PokéAPI](https://pokeapi.co).
+Game data from [PvPoke](https://github.com/pvpoke/pvpoke) (MIT) and [PokeMiners](https://github.com/PokeMiners/game_masters), raids and events from [LeekDuck](https://leekduck.com) via [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck), species and artwork from [PokéAPI](https://pokeapi.co). UI micro-interactions include [React Bits](https://reactbits.dev).
 
 A free, non-commercial fan project. Not affiliated with Nintendo, The Pokémon Company, Niantic or Scopely. Pokémon names and artwork belong to their owners.

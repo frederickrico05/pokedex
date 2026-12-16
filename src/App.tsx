@@ -1,7 +1,8 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { Splash } from './Pokeball'
+import Landing from './Landing'
 import Layout from './Layout'
 import Login from './Login'
 import Types from './Types'
@@ -111,8 +112,11 @@ export function Home() {
 
 function RequireAuth() {
   const session = useSession()
+  const { pathname } = useLocation()
   if (session === undefined) return <Splash />
-  return session ? <Outlet /> : <Navigate to="/login" replace />
+  if (session) return <Outlet />
+  // Visitors get the landing page at the front door; the Android app goes straight to log in.
+  return pathname === '/' && !('Capacitor' in window) ? <Landing /> : <Navigate to="/login" replace />
 }
 
 export default function App() {
@@ -121,6 +125,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/download" element={<Landing />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/raids" element={<Raids />} />

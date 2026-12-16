@@ -52,6 +52,11 @@ function Drawer({ close }: { close: () => void }) {
               <span aria-hidden>{n.icon}</span>{n.label}
             </NavLink>
           ))}
+          {!('Capacitor' in window) && (
+            <Link to="/download" onClick={close} className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold hover:bg-dex-dark">
+              <span aria-hidden>⬇️</span>Get the Android app
+            </Link>
+          )}
         </nav>
         <div className="border-t border-white/10 p-4 text-sm">
           <h2 className="mb-2 font-display text-[10px] text-dex-lens">DATA SOURCES</h2>

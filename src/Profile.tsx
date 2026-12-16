@@ -6,25 +6,12 @@ import { art } from './lib/art'
 import { useSession } from './lib/auth'
 import { ivPercent, parseExport, type Mon } from './lib/csv'
 import { supabase } from './lib/supabase'
-import { useCollection } from './lib/useCollection'
 import { GlideSelect } from './GlideSelect'
 import SwipeToast from './components/SwipeToast'
 import { Pokeball } from './Pokeball'
 
 const TEAMS: Record<string, string> = { mystic: '#3b82f6', valor: '#ef4444', instinct: '#facc15' }
 const NAMES = new Map(pokemon.map((p) => [p.name, p.id]))
-const GENS = [...new Set(pokemon.map((p) => p.gen))]
-
-const Bar = ({ label, have, total }: { label: string; have: number; total: number }) => (
-  <div className="flex items-center gap-2 text-xs">
-    <span className="w-12 text-white/60">{label}</span>
-    <div className="h-2 flex-1 overflow-hidden rounded bg-dex-dark">
-      <motion.div className="h-2 rounded bg-dex-lens" initial={{ width: 0 }}
-        animate={{ width: `${(have / total) * 100}%` }} />
-    </div>
-    <span className="w-16 text-right">{have}/{total}</span>
-  </div>
-)
 
 const card = 'rounded-2xl bg-dex-panel p-5'
 const field = 'w-full rounded-lg bg-dex-dark px-3 py-2 outline-none focus:ring-2 focus:ring-dex-lens'
@@ -33,10 +20,8 @@ export default function Profile() {
   const session = useSession()
   const uid = session?.user.id
   const nav = useNavigate()
-  const { data, markCaught } = useCollection(uid)
   const [username, setUsername] = useState('')
   const [team, setTeam] = useState('')
-  const [isPublic, setPublic] = useState(false)
   const [mons, setMons] = useState<Mon[]>([])
   const [msg, setMsg] = useState('')
   const [importMsg, setImport] = useState<{ id: number; ok: boolean; text: string } | null>(null)
@@ -56,7 +41,7 @@ export default function Profile() {
     if (!supabase || !uid) return
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle().then(({ data }) => {
       if (!data) return
-      setUsername(data.username ?? ''); setTeam(data.team ?? ''); setPublic(data.is_public)
+      setUsername(data.username ?? ''); setTeam(data.team ?? '')
     })
     supabase.from('imports').select('mons').eq('user_id', uid).maybeSingle().then(({ data, error }) => {
       if (error) setImportMsg('Import storage is not set up yet (run supabase/imports.sql).')
@@ -69,7 +54,7 @@ export default function Profile() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const { error } = await supabase!.from('profiles').upsert({
-      id: uid, username: username || null, team: team || null, is_public: isPublic,
+      id: uid, username: username || null, team: team || null,
       updated_at: new Date().toISOString(),
     })
     setMsg(error ? (error.code === '23505' ? 'That username is taken.' : error.message) : 'Saved.')
@@ -85,11 +70,9 @@ export default function Profile() {
       .upsert({ user_id: uid, mons: found, updated_at: new Date().toISOString() })
     if (error) return setImportMsg(`Could not save: ${error.message}`)
     setMons(found)
-    markCaught([...new Set(found.map((m) => m.dex))])
     setImportMsg(`Imported ${found.length} Pokémon.`, true)
   }
 
-  const caught = pokemon.filter((p) => data[p.id]?.caught)
   const best = [...mons].sort((a, b) => (ivPercent(b) ?? -1) - (ivPercent(a) ?? -1) || b.cp - a.cp).slice(0, 60)
   const color = TEAMS[team] ?? '#e3350d'
 
@@ -105,29 +88,11 @@ export default function Profile() {
         </div>
       </motion.section>
 
-      <section className="grid grid-cols-3 gap-3 text-center">
-        {[['Caught', caught.length], ['Shiny', pokemon.filter((p) => data[p.id]?.shiny).length],
-          ['100% IV', mons.filter((m) => ivPercent(m) === 100).length]].map(([label, n]) => (
-          <div key={label} className="rounded-2xl bg-dex-panel p-3">
-            <div className="font-display text-lg text-dex-lens">{n}</div>
-            <div className="mt-1 text-xs text-white/60">{label}</div>
-          </div>
-        ))}
-      </section>
-
-      <section className={`${card} space-y-2`}>
-        <h2 className="font-display text-[10px] text-dex-lens">PROGRESS</h2>
-        {GENS.map((g) => (
-          <Bar key={g} label={`Gen ${g}`} have={caught.filter((p) => p.gen === g).length}
-            total={pokemon.filter((p) => p.gen === g).length} />
-        ))}
-      </section>
-
       <section className={card}>
-        <h2 className="font-display text-[10px] text-dex-lens">IMPORT FROM POKÉMON GO</h2>
+        <h2 className="font-display text-[10px] text-dex-lens">MY POKÉMON (OPTIONAL)</h2>
         <p className="mt-2 text-sm text-white/70">
-          Pokémon GO has no official connection, so scan your Pokémon with Poke Genie, export the list as CSV,
-          and upload it here. Each upload replaces the last one.
+          Upload a CSV of your Pokémon (from Poke Genie, or typed yourself) to see your best IVs and get raid teams
+          from them. The app works fine without it. Each upload replaces the last one.
         </p>
         <label
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
@@ -177,10 +142,6 @@ export default function Profile() {
             aria-label="Trainer name" pattern="[a-zA-Z0-9_]{3,20}" title="3–20 letters, numbers or _" className={field} />
           <GlideSelect label="Team" value={team} onChange={setTeam} className="rounded-lg bg-dex-dark"
             options={[{ value: '', label: 'No team' }, ...Object.keys(TEAMS).map((t) => ({ value: t, label: t }))]} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
-            Make my collection public
-          </label>
           <button className="w-full rounded-lg bg-dex-red py-2 font-bold">Save</button>
         </form>
         {msg && <p role="status" className="mt-3 text-sm text-dex-lens">{msg}</p>}

@@ -11,6 +11,9 @@ const power = (p: Species) => {
   return atk * Math.sqrt(Math.sqrt(hp * defense))
 }
 
+// ponytail: hand list of species not in Pokémon GO (paradox forms, Koraidon, Miraidon). Trim as they're released.
+const released = pokemon.filter(({ id }) => !((id >= 984 && id <= 995) || (id >= 1005 && id <= 1010) || (id >= 1020 && id <= 1023)))
+
 /** Best multiplier this attacker's own types get against the boss. */
 export const edge = (attacker: string[], boss: string[]) => {
   const vs = getMatchups(boss)
@@ -18,7 +21,7 @@ export const edge = (attacker: string[], boss: string[]) => {
 }
 
 export const topCounters = (boss: string[], n = 6) =>
-  pokemon
+  released
     .filter((p) => edge(p.types, boss) > 1)
     .map((p) => ({ p, score: power(p) * edge(p.types, boss) }))
     .sort((a, b) => b.score - a.score)
@@ -36,3 +39,13 @@ export const myTeam = <T extends { dex: number; cp: number }>(mons: T[], boss: s
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)
     .map((x) => x.m)
+
+/** Strongest species of a type, by the same estimate. */
+export const byType = (type: string) =>
+  released.filter((p) => p.types.includes(type)).sort((a, b) => power(b) - power(a))
+
+/** A species' best rank (1 = strongest) among its own types. */
+export const bestRank = (p: Species) =>
+  p.types
+    .map((type) => ({ type, rank: byType(type).findIndex((x) => x.id === p.id) + 1 }))
+    .sort((a, b) => a.rank - b.rank)[0]

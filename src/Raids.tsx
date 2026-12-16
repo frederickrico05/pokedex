@@ -14,7 +14,7 @@ import { supabase } from './lib/supabase'
 import { Splash } from './Pokeball'
 import { TypeBadge } from './TypeBadge'
 
-const Pick = ({ dex, sub }: { dex: number; sub: string }) => (
+export const Pick = ({ dex, sub }: { dex: number; sub: string }) => (
   <li className="rounded-lg bg-dex-dark p-2 text-center text-xs">
     <img src={art(dex)} alt="" loading="lazy" className="mx-auto h-12 w-12 object-contain" />
     <div className="truncate font-bold capitalize">{pokemon[dex - 1].name}</div>

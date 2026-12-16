@@ -6,6 +6,7 @@ import Layout from './Layout'
 import Login from './Login'
 import Profile from './Profile'
 import Raids from './Raids'
+import Teams from './Teams'
 import Types from './Types'
 import { useSession } from './lib/auth'
 import Detail from './Detail'
@@ -87,6 +88,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/raids" element={<Raids />} />
+          <Route path="/teams" element={<Teams />} />
           <Route path="/types" element={<Types />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<Home />} />

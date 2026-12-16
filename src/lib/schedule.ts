@@ -1,16 +1,28 @@
 import pokemon from '../data/pokemon.json'
 import type { GameEvent } from './feed'
 
-/** Types for a boss name like "Mega Skarmory" or "Tornadus (Therian)". Base-species types; [] if unknown. */
-export function speciesTypes(name: string): string[] {
+/** Base species for a boss name like "Mega Skarmory" or "Tornadus (Therian)". */
+export function species(name: string) {
   const slug = name
     .replace(/^(Mega|Shadow|Primal) /, '')
     .replace(/ \(.*\)$| [XY]$/, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/-$/, '')
-  return (pokemon.find((p) => p.name === slug) ?? pokemon.find((p) => p.name.startsWith(`${slug}-`)))?.types ?? []
+  return pokemon.find((p) => p.name === slug) ?? pokemon.find((p) => p.name.startsWith(`${slug}-`))
 }
+
+export const speciesTypes = (name: string): string[] => species(name)?.types ?? []
+
+export type RaidBoss = { name: string; image: string; from: number; to: number }
+
+/** Every current and announced raid boss, soonest first. */
+export const raidBosses = (events: GameEvent[], now: number): RaidBoss[] =>
+  rotations(events, 'raid-battles', now).flatMap((r) =>
+    r.events.flatMap((e) =>
+      (e.extraData?.raidbattles?.bosses ?? []).map((b) => ({
+        name: e.name.startsWith('Shadow') ? `Shadow ${b.name}` : b.name, image: b.image, from: r.from, to: r.to,
+      }))))
 
 export type Rotation = { from: number; to: number; events: GameEvent[] }
 

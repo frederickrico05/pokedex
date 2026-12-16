@@ -8,6 +8,7 @@ import { Pokeball } from './Pokeball'
 const NAV = [
   { to: '/', icon: '📕', label: 'Pokédex' },
   { to: '/raids', icon: '⚔️', label: 'Raids & events' },
+  { to: '/teams', icon: '🎯', label: 'Teams & goals' },
   { to: '/types', icon: '🔥', label: 'Type chart' },
   { to: '/profile', icon: '🧢', label: 'My profile & import' },
 ]

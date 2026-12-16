@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, Route, Routes, useMatch } from 'react-router-dom'
+import Login from './Login'
+import Profile from './Profile'
 import Types from './Types'
+import { useSession } from './lib/useSession'
 import Detail from './Detail'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
@@ -12,7 +15,8 @@ function Home() {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [missing, setMissing] = useState(false)
-  const { data, toggle } = useCollection()
+  const session = useSession()
+  const { data, toggle } = useCollection(session?.user.id)
   const open = useMatch('/pokemon/:id')?.params.id
 
   const list = useMemo(
@@ -34,6 +38,9 @@ function Home() {
           <div className="h-8 w-8 rounded-full border-4 border-white bg-dex-lens shadow-[0_0_16px_var(--color-dex-lens)]" />
           <h1 className="font-display text-sm">POKÉDEX GO</h1>
           <Link to="/types" className="ml-auto text-sm text-dex-lens">Types</Link>
+          <Link to={session ? '/profile' : '/login'} className="text-sm text-dex-lens">
+            {session ? 'Profile' : 'Log in'}
+          </Link>
           <span className="font-display text-xs text-dex-lens">
             {caught}/{pokemon.length}
           </span>
@@ -112,6 +119,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/types" element={<Types />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/profile" element={<Profile />} />
       <Route path="*" element={<Home />} />
     </Routes>
   )

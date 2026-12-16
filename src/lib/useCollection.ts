@@ -1,15 +1,40 @@
 import { useEffect, useState } from 'react'
+import { supabase } from './supabase'
 
 const KEY = 'collection:v1'
 export type Flags = { caught?: boolean; shiny?: boolean }
+type Data = Record<number, Flags>
 
-// Local-first. Supabase sync comes in Phase 4.
-export function useCollection() {
-  const [data, setData] = useState<Record<number, Flags>>(() =>
-    JSON.parse(localStorage.getItem(KEY) ?? '{}'),
-  )
+const row = (userId: string, id: number, f: Flags) => ({
+  user_id: userId, dex_id: id, caught: !!f.caught, shiny: !!f.shiny,
+  updated_at: new Date().toISOString(),
+})
+const report = ({ error }: { error: unknown }) => error && console.error('sync failed', error)
+
+// Local-first; when logged in, merges with the cloud once and mirrors each toggle.
+export function useCollection(userId?: string) {
+  const [data, setData] = useState<Data>(() => JSON.parse(localStorage.getItem(KEY) ?? '{}'))
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(data)), [data])
-  const toggle = (id: number, flag: keyof Flags) =>
-    setData((d) => ({ ...d, [id]: { ...d[id], [flag]: !d[id]?.[flag] } }))
+
+  useEffect(() => {
+    if (!supabase || !userId) return
+    supabase.from('collection').select('dex_id,caught,shiny').then(({ data: rows, error }) => {
+      if (error || !rows) return report({ error })
+      // ponytail: union merge (true wins). Un-catching on one device can be undone by another; add per-row timestamps if that bites.
+      const merged: Data = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+      for (const r of rows)
+        merged[r.dex_id] = { caught: merged[r.dex_id]?.caught || r.caught, shiny: merged[r.dex_id]?.shiny || r.shiny }
+      setData(merged)
+      supabase!.from('collection')
+        .upsert(Object.entries(merged).map(([id, f]) => row(userId, +id, f)))
+        .then(report)
+    })
+  }, [userId])
+
+  const toggle = (id: number, flag: keyof Flags) => {
+    const next = { ...data[id], [flag]: !data[id]?.[flag] }
+    setData((d) => ({ ...d, [id]: next }))
+    if (supabase && userId) supabase.from('collection').upsert(row(userId, id, next)).then(report)
+  }
   return { data, toggle }
 }

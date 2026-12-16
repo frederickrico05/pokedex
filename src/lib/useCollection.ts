@@ -38,5 +38,10 @@ export function useCollection(userId?: string) {
     setData((d) => ({ ...d, [id]: next }))
     if (supabase && userId) supabase.from('collection').upsert(row(userId, id, next)).then(report)
   }
-  return { data, toggle }
+  const markCaught = (ids: number[]) => {
+    setData((d) => ({ ...d, ...Object.fromEntries(ids.map((id) => [id, { ...d[id], caught: true }])) }))
+    if (supabase && userId)
+      supabase.from('collection').upsert(ids.map((id) => row(userId, id, { ...data[id], caught: true }))).then(report)
+  }
+  return { data, toggle, markCaught }
 }

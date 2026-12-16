@@ -39,7 +39,7 @@ function Home() {
           <div className="h-8 w-8 rounded-full border-4 border-white bg-dex-lens shadow-[0_0_16px_var(--color-dex-lens)]" />
           <h1 className="font-display text-sm">POKÉDEX GO</h1>
           <Link to="/types" className="ml-auto text-sm text-dex-lens">Types</Link>
-          <Link to="/profile" className="text-sm text-dex-lens">Profile</Link>
+          <Link to="/profile" className="rounded-full bg-dex-red px-3 py-1 text-sm font-bold">My profile</Link>
           <span className="font-display text-xs text-dex-lens">
             {caught}/{pokemon.length}
           </span>

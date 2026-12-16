@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import SpringCheck from './components/SpringCheck'
 import { art } from './lib/art'
+import { CATCHES, cp } from './lib/cp'
 import { TYPES } from './lib/types'
 import type { Flags } from './lib/useCollection'
 import { attack, byId, evolution, forms, moveName } from './lib/go'
@@ -81,7 +82,24 @@ export default function Detail({
                 </div>
               ))}
             </div>
-            {best && <p className="mt-2 text-sm">Best attack moves: <b>{moveName(best.fast)}</b> + <b>{moveName(best.charged)}</b></p>}
+            <h3 className="mt-5 font-display text-[10px] text-dex-lens">CATCH CP</h3>
+            <table className="mt-2 w-full text-left text-xs">
+              <thead className="text-white/50">
+                <tr><th className="py-1">Caught from</th><th className="text-right text-green-400">100% IV</th><th className="text-right">Lowest</th></tr>
+              </thead>
+              <tbody>
+                {CATCHES.map((c) => (
+                  <tr key={c.from} className="border-t border-white/10">
+                    <td className="py-1.5">{c.from} <span className="text-white/40">Lv {c.level}</span></td>
+                    <td className="text-right text-sm font-bold text-green-400">{cp(form, c.level, 15)}</td>
+                    <td className="text-right text-white/70">{cp(form, c.level, c.min)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-[11px] text-white/40">Max CP at level 50 with 100% IV: {cp(form, 50, 15)}.</p>
+
+            {best && <p className="mt-3 text-sm">Best attack moves: <b>{moveName(best.fast)}</b> + <b>{moveName(best.charged)}</b></p>}
           </>
         ) : (
           <p className="mt-4 text-center text-sm text-white/60">Not in Pokémon GO yet.</p>

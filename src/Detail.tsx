@@ -2,33 +2,13 @@ import { motion } from 'motion/react'
 import { useNavigate } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { art } from './lib/art'
-import { getMatchups } from './lib/matchups'
-import { TYPE_COLOR } from './lib/types'
+import { getMatchups, group } from './lib/matchups'
+import { TypeBadge as Badge } from './TypeBadge'
 import type { Flags } from './lib/useCollection'
 
 const STAT_LABEL: Record<string, string> = {
   hp: 'HP', attack: 'ATK', defense: 'DEF',
   'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'SPD',
-}
-
-const Badge = ({ t }: { t: string }) => (
-  <span
-    className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-black"
-    style={{ background: TYPE_COLOR[t] }}
-  >
-    {t}
-  </span>
-)
-
-// Group attacking types by the multiplier they deal, strongest first.
-function groupMatchups(types: string[]) {
-  const groups = new Map<number, string[]>()
-  for (const [atk, m] of Object.entries(getMatchups(types))) {
-    if (Math.abs(m - 1) < 1e-9) continue
-    const key = +m.toFixed(3)
-    groups.set(key, [...(groups.get(key) ?? []), atk])
-  }
-  return [...groups].sort((a, b) => b[0] - a[0])
 }
 
 export default function Detail({
@@ -37,7 +17,7 @@ export default function Detail({
   const nav = useNavigate()
   const p = pokemon.find((x) => x.id === id)
   if (!p) return null
-  const groups = groupMatchups(p.types)
+  const groups = group(getMatchups(p.types))
 
   return (
     <motion.div

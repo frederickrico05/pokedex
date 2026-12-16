@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link, Route, Routes, useMatch } from 'react-router-dom'
+import Types from './Types'
 import Detail from './Detail'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
 import { TYPES, TYPE_COLOR } from './lib/types'
 import { useCollection } from './lib/useCollection'
 
-export default function App() {
+function Home() {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [missing, setMissing] = useState(false)
@@ -32,7 +33,8 @@ export default function App() {
         <div className="flex items-center gap-3">
           <div className="h-8 w-8 rounded-full border-4 border-white bg-dex-lens shadow-[0_0_16px_var(--color-dex-lens)]" />
           <h1 className="font-display text-sm">POKÉDEX GO</h1>
-          <span className="ml-auto font-display text-xs text-dex-lens">
+          <Link to="/types" className="ml-auto text-sm text-dex-lens">Types</Link>
+          <span className="font-display text-xs text-dex-lens">
             {caught}/{pokemon.length}
           </span>
         </div>
@@ -103,5 +105,14 @@ export default function App() {
         {open && <Detail key={open} id={+open} flags={data[+open] ?? {}} toggle={toggle} />}
       </AnimatePresence>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/types" element={<Types />} />
+      <Route path="*" element={<Home />} />
+    </Routes>
   )
 }

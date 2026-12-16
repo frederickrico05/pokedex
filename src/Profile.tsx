@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
-import { Shell } from './Login'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
-import { useSession } from './lib/useSession'
+import { useSession } from './lib/auth'
 
 const TEAMS = ['mystic', 'valor', 'instinct']
 
@@ -23,8 +22,8 @@ export default function Profile() {
     })
   }, [uid])
 
-  if (!supabase) return <Navigate to="/login" />
-  if (!session) return <Shell><p className="text-white/70">Loading… or <a className="text-dex-lens" href="/login">sign in</a>.</p></Shell>
+  if (!supabase) return <Navigate to="/" />
+  if (!session) return null
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,5 +62,14 @@ export default function Profile() {
         Sign out
       </button>
     </Shell>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-sm p-4">
+      <Link to="/" className="text-dex-lens">← Dex</Link>
+      <div className="mt-4 rounded-2xl border-4 border-dex-red bg-dex-panel p-5">{children}</div>
+    </div>
   )
 }

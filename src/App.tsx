@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Link, Route, Routes, useMatch } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
+import { Splash } from './Pokeball'
 import Login from './Login'
 import Profile from './Profile'
 import Types from './Types'
-import { useSession } from './lib/useSession'
+import { useSession } from './lib/auth'
 import Detail from './Detail'
 import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
@@ -38,9 +39,7 @@ function Home() {
           <div className="h-8 w-8 rounded-full border-4 border-white bg-dex-lens shadow-[0_0_16px_var(--color-dex-lens)]" />
           <h1 className="font-display text-sm">POKÉDEX GO</h1>
           <Link to="/types" className="ml-auto text-sm text-dex-lens">Types</Link>
-          <Link to={session ? '/profile' : '/login'} className="text-sm text-dex-lens">
-            {session ? 'Profile' : 'Log in'}
-          </Link>
+          <Link to="/profile" className="text-sm text-dex-lens">Profile</Link>
           <span className="font-display text-xs text-dex-lens">
             {caught}/{pokemon.length}
           </span>
@@ -115,13 +114,21 @@ function Home() {
   )
 }
 
+function RequireAuth() {
+  const session = useSession()
+  if (session === undefined) return <Splash />
+  return session ? <Outlet /> : <Navigate to="/login" replace />
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/types" element={<Types />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/profile" element={<Profile />} />
-      <Route path="*" element={<Home />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/types" element={<Types />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="*" element={<Home />} />
+      </Route>
     </Routes>
   )
 }

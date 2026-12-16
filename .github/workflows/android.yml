@@ -20,7 +20,9 @@ jobs:
       # On failure, surface Gradle's reason as an annotation, readable without downloading the log.
       - run: |
           set -o pipefail
-          ./gradlew assembleDebug 2>&1 | tee build.log || {
+          # Dependency downloads from Maven occasionally fail on CI, so try up to three times.
+          build() { ./gradlew assembleDebug 2>&1 | tee build.log; }
+          build || { sleep 30; build; } || { sleep 90; build; } || {
             echo "::error::$(grep -A12 -E 'What went wrong|^e: |error:' build.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           }

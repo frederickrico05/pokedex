@@ -11,13 +11,13 @@ export const status = (f: Form, owned: Set<number>): Status =>
   !owned.has(f.dex) ? 'need' : special(f) ? 'upgrade' : 'have'
 
 /** The best six you can field today from species you own (normal forms only). */
-export function ownedTeam(owned: Set<number>, boss: string[]): Attack[] {
+export function ownedTeam(owned: Set<number>, boss: string[], only?: string): Attack[] {
   const best = new Map<number, Attack>()
   for (const f of forms) {
     if (!owned.has(f.dex) || special(f)) continue
-    const a = attack(f, boss)
-    // Keep only attackers whose moves actually gain against this boss.
-    if (a && a.score > attack(f)!.score && a.score > (best.get(f.dex)?.score ?? 0)) best.set(f.dex, a)
+    const a = attack(f, boss, only)
+    // Against a boss, keep only attackers whose moves actually gain against it.
+    if (a && (only || a.score > attack(f)!.score) && a.score > (best.get(f.dex)?.score ?? 0)) best.set(f.dex, a)
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 6)
 }

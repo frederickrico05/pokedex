@@ -8,7 +8,7 @@ import { art } from './lib/art'
 import { useSession } from './lib/auth'
 import type { Mon } from './lib/csv'
 import { getFeed, type GameEvent } from './lib/feed'
-import { bestRank, byType, findForm, moveName, multiplier, myTeam } from './lib/go'
+import { bestRank, byId, byType, findForm, moveName, multiplier, myTeam } from './lib/go'
 import { raidGoals } from './lib/goals'
 import { howToGet, ownedTeam, plan, type Boss, type Status } from './lib/plan'
 import { raidBosses } from './lib/schedule'
@@ -16,6 +16,7 @@ import { supabase } from './lib/supabase'
 import { TYPES } from './lib/types'
 import { useCollection } from './lib/useCollection'
 import MyBuild from './MyBuild'
+import MyTeams, { useTeams } from './MyTeams'
 import { Pick } from './Raids'
 import { TypeBadge } from './TypeBadge'
 
@@ -26,7 +27,7 @@ const name = (dex: number) => (pokemon[dex - 1]?.name ?? '?').replace(/^./, (c) 
 const BADGE: Record<Status, [string, string]> = {
   have: ['✓ Have', 'text-green-400'], upgrade: ['↑ Upgrade', 'text-yellow-300'], need: ['✗ Need', 'text-red-400'],
 }
-const TABS = [['goals', 'My goals'], ['plan', 'My plan'], ['grind', 'To grind'], ['tools', 'Tools']] as const
+const TABS = [['goals', 'My teams'], ['plan', 'My plan'], ['grind', 'To grind'], ['tools', 'Tools']] as const
 
 export default function Teams() {
   const uid = useSession()?.user.id
@@ -49,8 +50,8 @@ export default function Teams() {
       (await supabase?.from('roadmaps').select('body').eq('user_id', uid!).maybeSingle())?.data?.body
         ?? localStorage.getItem(`roadmap:v1:${uid}`) ?? '',
   })
-  // Least covered types first.
-  const goals = raidGoals(roadmap.data ?? '').sort((a, b) => a.count - b.count)
+  const goals = raidGoals(roadmap.data ?? '')
+  const teams = useTeams(uid)
 
   const bosses: Boss[] = raidBosses(events.data ?? [], now).flatMap((b) => {
     const form = findForm(b.name)
@@ -61,6 +62,7 @@ export default function Teams() {
     ...Object.entries(flags).filter(([, f]) => f.caught).map(([id]) => +id),
     ...(mons.data ?? []).map((m) => m.dex),
     ...goals.flatMap((g) => g.roster.map((m) => m.form.dex)),
+    ...Object.values(teams.saved ?? {}).flat().flatMap((id) => byId.get(id)?.dex ?? []),
   ])
   const { entries, grind } = plan(bosses, owned)
   // Everything already live goes in one group (0), then one per start date.
@@ -100,37 +102,18 @@ export default function Teams() {
         </p>
       )}
 
-      {tab === 'goals' && !roadmap.isPending && (goals.length ? (
+      {tab === 'goals' && !roadmap.isPending && (
         <>
-          <p className="mb-3 text-sm text-white/70">{goals.filter((g) => g.count === 6).length}/{goals.length} types covered.</p>
-          {goals.map((g) => {
-            const listed = g.roster.reduce((n, m) => n + m.count, 0)
-            const fillers = g.count < 6
-              ? ownedTeam(owned, [], g.type).filter((a) => !g.roster.some((m) => m.form.dex === a.form.dex))
-              : []
-            return (
-              <details key={g.type} className={card} open={g.count < 6}>
-                <summary className="flex cursor-pointer items-center gap-3">
-                  <TypeBadge t={g.type} />
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-dex-dark">
-                    <span className={`block h-full ${g.count === 6 ? 'bg-green-400' : 'bg-dex-red'}`} style={{ width: `${(g.count / 6) * 100}%` }} />
-                  </span>
-                  <span className="text-sm font-bold">{g.count}/6</span>
-                </summary>
-                {!!g.roster.length && (
-                  <>
-                    <h3 className="mb-2 mt-3 text-sm font-bold">Your team</h3>
-                    <ul className="grid grid-cols-3 gap-2">
-                      {g.roster.map((m) => (
-                        <Pick key={m.form.id} dex={m.form.dex} name={`${m.form.name}${m.count > 1 ? ` ×${m.count}` : ''}`} sub={m.note} />
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {g.count > listed && <p className="mt-2 text-xs text-white/50">{g.count - listed} more counted in your roadmap but not listed by name.</p>}
+          {!goals.length && (
+            <p className="mb-3 rounded-xl bg-dex-panel p-3 text-sm text-white/70">
+              Build teams below, or <Link to="/roadmap" className="text-dex-lens">add your goals</Link> to fill them in.
+            </p>
+          )}
+          <MyTeams goals={goals} owned={owned} teams={teams} grind={(g) => (
+            <>
                 {!!g.targets.length && (
                   <>
-                    <h3 className="mb-2 mt-3 text-sm font-bold">{g.count < 6 ? `To grind (${6 - g.count} slots open)` : 'Upgrades'}</h3>
+                    <h3 className="mb-2 mt-3 text-sm font-bold">{g.count < 6 ? 'To grind' : 'Upgrades'}</h3>
                     <ul className="space-y-2">
                       {g.targets.map((f) => {
                         const raid = bosses.find((b) => b.form.dex === f.dex)
@@ -149,23 +132,10 @@ export default function Teams() {
                     </ul>
                   </>
                 )}
-                {!!fillers.length && (
-                  <>
-                    <h3 className="mb-2 mt-3 text-sm font-bold">Also in your Pokédex</h3>
-                    <ul className="grid grid-cols-3 gap-2">
-                      {fillers.map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={moveName(a.charged)} />)}
-                    </ul>
-                  </>
-                )}
-              </details>
-            )
-          })}
+            </>
+          )} />
         </>
-      ) : (
-        <p className="mb-4 rounded-xl bg-dex-panel p-3 text-sm text-white/70">
-          No raid goals yet. <Link to="/roadmap" className="text-dex-lens">Paste your roadmap</Link> with a “Type | Status | Main targets” table and your teams show up here.
-        </p>
-      ))}
+      )}
 
       {tab === 'plan' && dates.map((from) => {
         const list = entries.filter((e) => group(e.boss.from) === from)

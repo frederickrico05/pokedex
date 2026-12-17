@@ -44,3 +44,11 @@ export function raidGoals(md: string): TypeGoal[] {
     return [{ type, count, roster, targets }]
   })
 }
+
+/** A roster as six slots: "Salamence ×2" takes two. */
+export const slots = (roster: Member[]) =>
+  roster.flatMap((m) => Array<string>(m.count).fill(m.form.id)).slice(0, 6)
+
+/** What to paste into Pokémon GO's search box to show a team's species. */
+export const gameSearch = (team: Form[]) =>
+  [...new Set(team.map((f) => f.name.replace(/\s*\(.*?\)/g, '').replace(/^(Mega|Primal) | [XY]$/g, '')))].join(',')

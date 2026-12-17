@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { raidGoals } from './goals'
+import { formFor, gameSearch, raidGoals, slots } from './goals'
 
 const md = `## Progress
 | Type | Status | Main targets |
@@ -20,4 +20,10 @@ test('reads type progress, rosters and targets', () => {
   expect(ground.targets.map((f) => f.id)).toEqual(['landorus_therian', 'groudon'])
   expect(steel.targets[0].id).toBe('dialga_shadow')
   expect(ice.targets[0].id).toBe('kyurem_white')
+})
+
+test('builds team slots and the in-game search', () => {
+  const [dragon] = raidGoals(md)
+  expect(slots(dragon.roster)).toEqual(['latias', 'salamence', 'salamence'])
+  expect(gameSearch([formFor('Shadow Dialga', 'steel')!, formFor('Latias', 'dragon')!, formFor('Latias', 'dragon')!])).toBe('Dialga,Latias')
 })

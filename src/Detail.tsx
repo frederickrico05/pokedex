@@ -6,9 +6,20 @@ import { art } from './lib/art'
 import { CATCHES, cp } from './lib/cp'
 import { TYPES } from './lib/types'
 import type { Flags } from './lib/useCollection'
-import { attack, byId, evolution, forms, moveName } from './lib/go'
+import { attack, byId, evolution, forms, moveName, pvp, type Form } from './lib/go'
 import { getMatchups, group } from './lib/matchups'
 import { TypeBadge as Badge } from './TypeBadge'
+
+const LEAGUES: Record<string, string> = { 1500: 'Great League', 2500: 'Ultra League', 10000: 'Master League' }
+
+const isElite = (f: Form, move: string) => !!f.elite?.some((id) => moveName(id) === move)
+function Move({ form, name }: { form: Form; name: string }) {
+  return (
+    <span className="rounded-md bg-dex-panel px-2 py-1 font-bold">
+      {name}{isElite(form, name) && <span className="ml-1 text-[10px] text-yellow-300">Elite TM</span>}
+    </span>
+  )
+}
 
 // The whole family as evolution stages: [[4], [5], [6]].
 function stages(dex: number) {
@@ -30,6 +41,10 @@ export default function Detail({
   // The default form, or the first listed one for species that only have named forms.
   const form = forms.find((f) => f.dex === id && !/_(shadow|mega|primal)/.test(f.id)) ?? byId.get(p.name)
   const best = form && attack(form)
+  const ranked = form ? Object.entries(LEAGUES).flatMap(([league, label]) => {
+    const i = pvp[league].findIndex((r) => r.id === form.id)
+    return i < 0 ? [] : [{ label, rank: i + 1, moves: pvp[league][i].moves }]
+  }) : []
   const family = stages(id)
 
   return (
@@ -82,6 +97,30 @@ export default function Detail({
                 </div>
               ))}
             </div>
+            {best && (
+              <>
+                <h3 className="mt-5 font-display text-[10px] text-dex-lens">BEST MOVESET</h3>
+                <ul className="mt-2 space-y-2 text-xs">
+                  {[
+                    { label: 'Raids & gyms', moves: [moveName(best.fast), moveName(best.charged)] },
+                    // A second type's own moveset, when it differs from the overall one.
+                    ...form.types.flatMap((t) => {
+                      const a = attack(form, [], t)
+                      return a && (a.fast !== best.fast || a.charged !== best.charged)
+                        ? [{ label: `As a ${t[0].toUpperCase()}${t.slice(1)} attacker`, moves: [moveName(a.fast), moveName(a.charged)] }] : []
+                    }),
+                    ...ranked.map((r) => ({ label: `${r.label} · #${r.rank}`, moves: r.moves })),
+                  ].map((row) => (
+                    <li key={row.label} className="rounded-lg bg-dex-dark p-2">
+                      <div className="mb-1 text-white/50">{row.label}</div>
+                      <div className="flex flex-wrap gap-1">{row.moves.map((m) => <Move key={m} form={form} name={m} />)}</div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-[11px] text-white/40">The first move is the fast one. PvP rows show only for each league's top 50.</p>
+              </>
+            )}
+
             <h3 className="mt-5 font-display text-[10px] text-dex-lens">CATCH CP</h3>
             <table className="mt-2 w-full text-left text-xs">
               <thead className="text-white/50">
@@ -98,8 +137,6 @@ export default function Detail({
               </tbody>
             </table>
             <p className="mt-1 text-[11px] text-white/40">Max CP at level 50 with 100% IV: {cp(form, 50, 15)}.</p>
-
-            {best && <p className="mt-3 text-sm">Best attack moves: <b>{moveName(best.fast)}</b> + <b>{moveName(best.charged)}</b></p>}
           </>
         ) : (
           <p className="mt-4 text-center text-sm text-white/60">Not in Pokémon GO yet.</p>

@@ -32,6 +32,7 @@ const mons = all.map((p) => ({
   id: p.speciesId, name: p.speciesName, dex: p.dex, types: p.types.filter((t) => t !== 'none'),
   atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp,
   fast: p.fastMoves.filter((m) => move(m, true)), charged: p.chargedMoves.filter((m) => move(m, false)),
+  elite: p.eliteMoves,
 }))
 
 const evo = {}

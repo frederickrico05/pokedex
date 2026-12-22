@@ -1,4 +1,5 @@
-import { attack, forms, type Form } from './go'
+import { attack, byType, forms, isMega, pvp, type Form } from './go'
+import { getMatchups } from './matchups'
 import { parseRoadmap } from './roadmap'
 import { TYPES } from './types'
 
@@ -52,3 +53,50 @@ export const slots = (roster: Member[]) =>
 /** What to paste into Pokémon GO's search box to show a team's species. */
 export const gameSearch = (team: Form[]) =>
   [...new Set(team.map((f) => f.name.replace(/\s*\(.*?\)/g, '').replace(/^(Mega|Primal) | [XY]$/g, '')))].join(',')
+
+export const gradeOf = (score: number) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D')
+
+/**
+ * How strong six slots are as raid attackers of one type, 0-100.
+ * 100 = as strong as the six best normal (not Mega or Shadow) species; an empty slot counts 0.
+ * ponytail: species and best moves at level 40, not your own CP, IVs or moves.
+ */
+export function rate(team: Form[], type: string) {
+  const normal = byType(type).filter((a) => !isMega(a.form) && !a.form.id.endsWith('_shadow'))
+  const top = [...new Map(normal.map((a) => [a.form.dex, a] as const).reverse()).values()].sort((a, b) => b.score - a.score).slice(0, 6)
+  const par = top.reduce((sum, a) => sum + a.score, 0) / top.length
+  const parts = team.map((f) => Math.min(100, Math.round(((attack(f, [], type)?.score ?? 0) / par) * 100)))
+  const score = Math.round(parts.reduce((a, b) => a + b, 0) / 6)
+  const grade = gradeOf(score)
+  const weakest = parts.length ? parts.indexOf(Math.min(...parts)) : -1
+  return { score, grade, parts, weakest, best: top[0].form }
+}
+
+/** The Pokémon named in your roadmap's Great League table, as the starting battle team. */
+export function pvpGoals(md: string): Form[] {
+  const section = parseRoadmap(md).find((s) => /great league/i.test(s.title))
+  const rows = section?.blocks.flatMap((b) => (b.kind === 'table' ? b.rows.slice(1) : [])) ?? []
+  return rows.flatMap(([name]) => formFor(name, '') ?? []).slice(0, 3)
+}
+
+/** The ranked entry for a form in a league (PvPoke top 50), if it has one. */
+export const pvpRank = (league: string, f: Form) => {
+  const i = pvp[league].findIndex((r) => r.id === f.id)
+  return i < 0 ? null : { rank: i + 1, ...pvp[league][i] }
+}
+
+/**
+ * How a 3-Pokémon battle team compares with the league's three best, 0-100.
+ * Pokémon outside the top 50 have no score, so they are left out rather than counted as zero.
+ */
+export function rateBattle(team: Form[], league: string) {
+  const par = pvp[league].slice(0, 3).reduce((s, r) => s + r.score, 0) / 3
+  const scores = team.flatMap((f) => pvpRank(league, f)?.score ?? [])
+  if (!scores.length) return null
+  const score = Math.min(100, Math.round((scores.reduce((a, b) => a + b, 0) / scores.length / par) * 100))
+  return { score, grade: gradeOf(score), rated: scores.length }
+}
+
+/** Attack types that hit every member of the team super effectively. */
+export const sharedWeaknesses = (team: Form[]) =>
+  team.length < 2 ? [] : TYPES.filter((t) => team.every((f) => (getMatchups(f.types)[t] ?? 1) > 1))

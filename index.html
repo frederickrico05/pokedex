@@ -10,7 +10,16 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="description" content="A free Pokémon GO companion: every Pokémon, raid schedules, teams and PvP rankings. Web and Android." />
-    <meta name="theme-color" content="#0f1220" />
+    <meta name="theme-color" content="#f1f4fa" />
+    <script>
+      // Set the theme before first paint so there is no flash. Light unless the user chose otherwise.
+      try {
+        var t = localStorage.getItem('theme') || 'light'
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+        document.documentElement.lang = localStorage.getItem('lang') || 'en'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

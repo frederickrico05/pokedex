@@ -1,5 +1,5 @@
 // Snapshots Pokémon GO data: species, stats and PvP rankings from PvPoke (MIT), raid (PvE) move stats from PokeMiners.
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 const get = async (url) => {
   const r = await fetch(url)
@@ -32,7 +32,7 @@ const mons = all.map((p) => ({
   id: p.speciesId, name: p.speciesName, dex: p.dex, types: p.types.filter((t) => t !== 'none'),
   atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp,
   fast: p.fastMoves.filter((m) => move(m, true)), charged: p.chargedMoves.filter((m) => move(m, false)),
-  elite: p.eliteMoves,
+  elite: p.eliteMoves, legacy: p.legacyMoves,
 }))
 
 const evo = {}
@@ -56,5 +56,9 @@ for (const cp of [1500, 2500, 10000]) {
   }))
 }
 
-await writeFile(new URL('../src/data/go.json', import.meta.url), JSON.stringify({ mons, moves, evo, pvp }))
+const out = new URL('../src/data/go.json', import.meta.url)
+const { at, ...old } = JSON.parse(await readFile(out, 'utf8').catch(() => '{}'))
+// The stamp only moves when the data does, so a daily run commits nothing on quiet days.
+const changed = JSON.stringify(old) !== JSON.stringify({ mons, moves, evo, pvp })
+await writeFile(out, JSON.stringify({ at: changed || !at ? Date.now() : at, mons, moves, evo, pvp }))
 console.log(mons.length, 'forms,', Object.keys(moves).length, 'moves,', Object.keys(evo).length, 'families')

@@ -15,9 +15,10 @@ import { art } from './lib/art'
 import pokemon from './data/pokemon.json'
 import { TYPES } from './lib/types'
 import { TypeBadge } from './TypeBadge'
+import { useT } from './lib/i18n'
 
 // Loaded on first visit: they carry the Pokémon GO data, which the grid doesn't need.
-const Roadmap = lazy(() => import('./Roadmap'))
+const Settings = lazy(() => import('./Settings'))
 const Leaderboard = lazy(() => import('./Leaderboard'))
 const Detail = lazy(() => import('./Detail'))
 const Profile = lazy(() => import('./Profile'))
@@ -30,14 +31,14 @@ const GENS = [...new Set(pokemon.map((p) => p.gen))]
 // Memoized: typing in the search box shouldn't re-render every card.
 const Card = memo(function Card({ p, caught, onToggle }: { p: (typeof pokemon)[number]; caught: boolean; onToggle: (id: number) => void }) {
   return (
-    <motion.div whileHover={{ y: -4 }} className="card relative rounded-2xl bg-dex-panel p-3 [content-visibility:auto] [contain-intrinsic-size:auto_13rem]">
+    <motion.div whileHover={{ y: -4 }} className="card relative rounded-2xl bg-dex-panel p-3 transition-shadow hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_13rem]">
       <SpringCheck
         label="" strike="none" boxSize={28} boxRadius={14} fillColor="#e3350d" checkColor="#ffffff"
         checked={caught} onChange={() => onToggle(p.id)} ariaLabel={`Caught ${p.name}`}
         className="!absolute right-2 top-0 z-[1] !gap-0"
       />
       <Link to={`/pokemon/${p.id}`} className="block">
-        <span className="text-xs text-white/50">#{String(p.id).padStart(4, '0')}</span>
+        <span className="text-xs text-dex-text/50">#{String(p.id).padStart(4, '0')}</span>
         <motion.img layoutId={`art-${p.id}`} src={art(p.id)} alt="" loading="lazy" className="mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28" />
         <div className="mt-1 text-sm font-semibold capitalize">{p.name}</div>
         <div className="mt-1 flex flex-wrap gap-1">
@@ -49,6 +50,7 @@ const Card = memo(function Card({ p, caught, onToggle }: { p: (typeof pokemon)[n
 })
 
 export function Home() {
+  const t = useT()
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [gen, setGen] = useState('')
@@ -70,34 +72,36 @@ export function Home() {
   return (
     <div className="mx-auto max-w-6xl p-3">
       <div className="sticky top-14 z-[5] -mx-3 mb-3 bg-dex-dark/95 px-3 py-2 backdrop-blur">
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search Pokémon…"
-            aria-label="Search Pokémon"
-            className="min-w-0 flex-1 rounded-xl bg-dex-panel px-4 py-3 outline-none focus:ring-2 focus:ring-dex-lens"
+            placeholder={t('common.search')}
+            aria-label={t('common.search')}
+            className="col-span-2 min-w-0 flex-1 rounded-xl bg-dex-panel px-4 py-3 outline-none ring-1 ring-dex-text/10 focus:ring-2 focus:ring-dex-lens"
           />
           <GlideSelect
             label="Type"
             value={type}
             onChange={setType}
-            options={[{ value: '', label: 'All types' }, ...TYPES.map((t) => ({ value: t, label: t }))]}
-            className="rounded-xl bg-dex-panel sm:w-40"
+            options={[{ value: '', label: t('home.types') }, ...TYPES.map((x) => ({ value: x, label: x }))]}
+            className="rounded-xl bg-dex-panel ring-1 ring-dex-text/10 sm:w-40"
           />
           <GlideSelect
             label="Generation"
             value={gen}
             onChange={setGen}
-            options={[{ value: '', label: 'All generations' }, ...GENS.map((g) => ({ value: String(g), label: `Gen ${g}` }))]}
-            className="rounded-xl bg-dex-panel sm:w-48"
+            options={[{ value: '', label: t('home.gens') }, ...GENS.map((g) => ({ value: String(g), label: `Gen ${g}` }))]}
+            className="rounded-xl bg-dex-panel ring-1 ring-dex-text/10 sm:w-48"
           />
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xs text-dex-text/50">{t('home.count', { n: list.length, c: caught, t: pokemon.length })}</p>
           <button onClick={() => setMissing((m) => !m)} aria-pressed={missing}
-            className={`rounded-xl px-3 py-2.5 ${missing ? 'bg-dex-red' : 'bg-dex-panel'}`}>
-            Missing only
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ring-1 transition ${missing ? 'bg-dex-red text-white ring-dex-red' : 'bg-dex-panel ring-dex-text/15'}`}>
+            {t('home.missing')}
           </button>
         </div>
-        <p className="mt-2 text-xs text-white/50">{list.length} Pokémon · {caught} of {pokemon.length} caught</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -130,9 +134,11 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/raids" element={<Raids />} />
-          <Route path="/teams" element={<Teams />} />
+          <Route path="/teams" element={<Teams key="teams" mode="teams" />} />
+          <Route path="/goals" element={<Teams key="goals" mode="goals" />} />
+          <Route path="/roadmap" element={<Navigate to="/goals" replace />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
-          <Route path="/roadmap" element={<Roadmap />} />
           <Route path="/pvp" element={<Pvp />} />
           <Route path="/types" element={<Types />} />
           <Route path="/profile" element={<Profile />} />

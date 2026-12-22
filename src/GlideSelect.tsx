@@ -5,8 +5,12 @@ import { AnimatePresence, motion } from 'motion/react'
 export type Option = { value: string; label: string }
 
 export function GlideSelect({
-  options, value, onChange, label, className = '',
-}: { options: Option[]; value: string; onChange: (v: string) => void; label: string; className?: string }) {
+  options, value, onChange, label, className = '', menuClassName = '', icon,
+}: {
+  options: Option[]; value: string; onChange: (v: string) => void; label: string; className?: string
+  /** Extra classes for the open list, e.g. to make it wider than the button. */
+  menuClassName?: string; icon?: React.ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [up, setUp] = useState(false)
@@ -74,8 +78,8 @@ export function GlideSelect({
         onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}
         className="flex h-full w-full items-center justify-between gap-2 rounded-[inherit] bg-inherit px-3 py-2.5 text-left capitalize outline-none focus-visible:ring-2 focus-visible:ring-dex-lens"
       >
-        <span className="truncate">{options[selected]?.label}</span>
-        <motion.span aria-hidden animate={{ rotate: open ? 180 : 0 }} className="text-xs text-white/60">▼</motion.span>
+        <span className="flex min-w-0 items-center gap-2">{icon}<span className="truncate">{options[selected]?.label}</span></span>
+        <motion.span aria-hidden animate={{ rotate: open ? 180 : 0 }} className="text-xs text-dex-text/60">▼</motion.span>
       </button>
       <AnimatePresence>
         {open && (
@@ -85,7 +89,7 @@ export function GlideSelect({
             initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.14 }}
             style={{ transformOrigin: up ? 'bottom' : 'top' }}
-            className={`absolute left-0 right-0 z-20 max-h-[min(18rem,45vh)] overflow-y-auto overscroll-contain [scrollbar-width:thin] rounded-xl border border-white/10 bg-dex-panel p-1 shadow-2xl ${up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+            className={`absolute left-0 right-0 z-20 max-h-[min(18rem,45vh)] overflow-y-auto overscroll-contain [scrollbar-width:thin] rounded-xl border border-dex-text/10 bg-dex-panel p-1 shadow-2xl ${up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${menuClassName}`}
           >
             {options.map((o, i) => (
               <li

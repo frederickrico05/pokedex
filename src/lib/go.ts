@@ -1,5 +1,9 @@
-import data from '../data/go.json'
+import bundled from '../data/go.json'
+import { newest } from './fresh'
 import { getMatchups } from './matchups'
+
+const data = newest(bundled)
+export const dataDate = data.at
 
 export type Form = (typeof data.mons)[number]
 type Move = [type: string, power: number, energy: number, seconds: number]
@@ -25,17 +29,19 @@ const isShadow = (f: Form) => f.id.endsWith('_shadow')
 
 export type Attack = { form: Form; fast: string; charged: string; score: number }
 
+export const moveType = (id: string) => moves[id][0]
+
 /**
- * Best moveset of a form against these defending types (none = neutral).
+ * Every fast + charged pair of a form against these defending types (none = neutral), strongest first.
  * ponytail: cycle DPS × bulk^¼ with level-40 perfect IVs and a generic boss Defense; no dodging, weather or lag.
  */
-export function attack(f: Form, against: string[] = [], only?: string): Attack | null {
+export function combos(f: Form, against: string[] = [], only?: string): Attack[] {
   const vs = getMatchups(against)
   const atk = (f.atk + 15) * 0.79 * (isShadow(f) ? 1.2 : 1)
   const def = (f.def + 15) * 0.79 * (isShadow(f) ? 0.833 : 1)
   const hit = ([type, power]: Move) =>
     Math.floor((0.5 * power * atk) / 180 * (f.types.includes(type) ? 1.2 : 1) * (vs[type] ?? 1)) + 1
-  let best: Attack | null = null
+  const out: Attack[] = []
   for (const fast of f.fast)
     for (const charged of f.charged) {
       const q = moves[fast], c = moves[charged]
@@ -43,11 +49,13 @@ export function attack(f: Form, against: string[] = [], only?: string): Attack |
       if (q[2] <= 0) continue
       const n = Math.abs(c[2]) / q[2]
       const dps = (n * hit(q) + hit(c)) / (n * q[3] + c[3])
-      const score = dps * Math.sqrt(Math.sqrt(def * (f.hp + 15) * 0.79))
-      if (!best || score > best.score) best = { form: f, fast, charged, score }
+      out.push({ form: f, fast, charged, score: dps * Math.sqrt(Math.sqrt(def * (f.hp + 15) * 0.79)) })
     }
-  return best
+  return out.sort((a, b) => b.score - a.score)
 }
+
+export const attack = (f: Form, against: string[] = [], only?: string): Attack | null =>
+  combos(f, against, only)[0] ?? null
 
 const rank = (list: (Attack | null)[]) =>
   list.filter((a): a is Attack => !!a).sort((a, b) => b.score - a.score)

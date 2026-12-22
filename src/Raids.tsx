@@ -11,6 +11,8 @@ import { getFeed, type GameEvent, type Raid } from './lib/feed'
 import { getMatchups } from './lib/matchups'
 import { calendarUrl, rotations } from './lib/schedule'
 import { supabase } from './lib/supabase'
+import { PageHeader, Tabs } from './components/ui'
+import { useT } from './lib/i18n'
 import { Splash } from './Pokeball'
 import { TypeBadge } from './TypeBadge'
 
@@ -18,7 +20,7 @@ export const Pick = ({ dex, sub, name }: { dex: number; sub: string; name?: stri
   <li className="rounded-lg bg-dex-dark p-2 text-center text-xs">
     <img src={art(dex)} alt="" loading="lazy" className="mx-auto h-12 w-12 object-contain" />
     <div className="break-words font-bold capitalize">{name ?? pokemon[dex - 1].name}</div>
-    <div className="text-white/50">{sub}</div>
+    <div className="text-dex-text/50">{sub}</div>
   </li>
 )
 
@@ -38,12 +40,12 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
         <div className="min-w-0 flex-1">
           <div className="font-bold">{boss.name} {boss.canBeShiny && <span title="Can be shiny">✨</span>}</div>
           <div className="mt-1 flex flex-wrap gap-1">{types.map((t) => <TypeBadge key={t} t={t} />)}</div>
-          {boss.line && <div className="mt-1 text-xs text-white/60">{boss.line}</div>}
+          {boss.line && <div className="mt-1 text-xs text-dex-text/60">{boss.line}</div>}
         </div>
         {!!types.length && <span aria-hidden className="text-dex-lens">{open ? '▲' : '▼'}</span>}
       </button>
       {!!weak.length && !!types.length && (
-        <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-white/60">
+        <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-dex-text/60">
           Weak to {weak.map(([t]) => <TypeBadge key={t} t={t} />)}
         </div>
       )}
@@ -57,7 +59,7 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
                 {mine.map((m, i) => <Pick key={i} dex={m.dex} sub={`CP ${m.cp} · ${multiplier(pokemon[m.dex - 1].types, types).toFixed(1)}×`} />)}
               </ul>
             ) : (
-              <p className="text-xs text-white/60">
+              <p className="text-xs text-dex-text/60">
                 {mons.length ? 'None of your imported Pokémon hit this boss hard.' : <>
                   <Link to="/profile" className="text-dex-lens">Import your Pokémon</Link> to get a team from your own.</>}
               </p>
@@ -66,7 +68,7 @@ function BossCard({ boss, mons }: { boss: Boss; mons: Mon[] }) {
             <ul className="grid grid-cols-3 gap-2">
               {topCounters(types).map((a) => <Pick key={a.form.id} dex={a.form.dex} name={a.form.name} sub={`${moveName(a.fast)} · ${moveName(a.charged)}`} />)}
             </ul>
-            <p className="mt-2 text-[11px] text-white/40">Estimate from Pokémon GO stats and moves. No dodging or weather.</p>
+            <p className="mt-2 text-[11px] text-dex-text/40">Estimate from Pokémon GO stats and moves. No dodging or weather.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -91,11 +93,11 @@ function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | '
 
   return (
     <>
-      {when === 'upcoming' && !list.length && <p className="text-sm text-white/60">No upcoming raids announced yet.</p>}
+      {when === 'upcoming' && !list.length && <p className="text-sm text-dex-text/60">No upcoming raids announced yet.</p>}
       {list.map((r) => (
         <section key={`${r.from}-${r.to}`} className="mb-5">
-          <h2 className="font-display text-[10px] leading-relaxed text-dex-lens">{day(r.from)} – {day(r.to)}</h2>
-          <p className="mb-2 text-xs text-white/50">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-dex-lens">{day(r.from)} – {day(r.to)}</h2>
+          <p className="mb-2 text-xs text-dex-text/50">
             {r.from <= now ? `ends in ${left(r.to - now)}` : `starts in ${left(r.from - now)}`}
             {r.from > now && <Remind title={`New raids: ${r.events.map((e) => e.name).join(', ')}`} from={r.from} />}
           </p>
@@ -113,12 +115,12 @@ function Schedule({ events, when, mons }: { events: GameEvent[]; when: 'now' | '
       ))}
       {!!extras.length && (
         <section className="mb-5">
-          <h2 className="mb-2 font-display text-[10px] text-dex-lens">RAID HOURS & RAID DAYS</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-dex-lens">RAID HOURS & RAID DAYS</h2>
           <ul className="space-y-1">
             {extras.flatMap((r) => r.events.map((e) => (
               <li key={e.eventID} className="rounded-xl bg-dex-panel px-3 py-2 text-sm">
                 <div className="font-bold">{e.name}</div>
-                <div className="text-xs text-white/60">
+                <div className="text-xs text-dex-text/60">
                   {day(r.from)} · {time(r.from)}–{time(r.to)}
                   {r.from > now && <Remind title={e.name} from={r.from} />}
                 </div>
@@ -147,8 +149,8 @@ function Events({ events }: { events: GameEvent[] }) {
   ] as const
   return groups.map(([title, list]) => (
     <section key={title} className="mb-5">
-      <h2 className="mb-2 font-display text-[10px] text-dex-lens">{title.toUpperCase()}</h2>
-      {!list.length && <p className="text-sm text-white/60">Nothing listed.</p>}
+      <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-dex-lens">{title.toUpperCase()}</h2>
+      {!list.length && <p className="text-sm text-dex-text/60">Nothing listed.</p>}
       <ul className="space-y-2">
         {list.map((e) => (
           <li key={e.eventID}>
@@ -157,7 +159,7 @@ function Events({ events }: { events: GameEvent[] }) {
               <img src={e.image} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold">{e.name}</div>
-                <div className="text-xs text-white/50">{e.heading}</div>
+                <div className="text-xs text-dex-text/50">{e.heading}</div>
               </div>
               <span className="shrink-0 text-xs text-dex-lens">
                 {e.from <= now ? `ends in ${left(e.to - now)}` : `in ${left(e.from - now)}`}
@@ -184,22 +186,13 @@ export default function Raids() {
 
   return (
     <div className="mx-auto max-w-2xl p-4">
-      <header className="mb-4 flex items-center gap-3 border-b-4 border-dex-red pb-3">
-        <h1 className="font-display text-sm">RAIDS & EVENTS</h1>
-      </header>
-      <div role="tablist" className="mb-4 inline-flex rounded-lg bg-dex-panel p-1">
-        {(['now', 'upcoming', 'events'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className="relative rounded-md px-4 py-1.5 text-sm font-bold capitalize">
-            {tab === t && <motion.span layoutId="raidtab" className="absolute inset-0 rounded-md bg-dex-red" />}
-            <span className="relative">{t}</span>
-          </button>
-        ))}
-      </div>
+      <PageHeader title={useT()('nav.raids')} />
+      <Tabs className="mb-4" value={tab} onChange={setTab}
+        tabs={[['now', 'Now'], ['upcoming', 'Upcoming'], ['events', 'Events']] as const} />
 
       {q.isPending && <Splash />}
       {q.isError && (
-        <p className="text-sm text-red-400">
+        <p className="text-sm text-red-500">
           Couldn't load the feed. <button onClick={() => q.refetch()} className="text-dex-lens">Try again</button>
         </p>
       )}
@@ -207,11 +200,11 @@ export default function Raids() {
         <Schedule events={events.data} when={tab} mons={mons.data ?? []} />
       )}
       {tab === 'now' && !!tiers.length && (
-        <p className="mb-3 text-xs text-white/50">All current bosses below. This list can lag a few hours after a rotation changes.</p>
+        <p className="mb-3 text-xs text-dex-text/50">All current bosses below. This list can lag a few hours after a rotation changes.</p>
       )}
       {tab === 'now' && tiers.map((tier) => (
         <section key={tier} className="mb-5">
-          <h2 className="mb-2 font-display text-[10px] text-dex-lens">{tier.toUpperCase()}</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-dex-lens">{tier.toUpperCase()}</h2>
           <ul className="space-y-2">
             {raids.data!.filter((r) => r.tier === tier).map((r) => {
               const { normal, boosted } = r.combatPower
@@ -223,7 +216,7 @@ export default function Raids() {
       ))}
       {tab === 'events' && events.data && <Events events={events.data} />}
 
-      <p className="mt-6 text-center text-xs text-white/40">
+      <p className="mt-6 text-center text-xs text-dex-text/40">
         Data: <a className="underline" href="https://leekduck.com" target="_blank" rel="noreferrer">LeekDuck.com</a> via{' '}
         <a className="underline" href="https://github.com/bigfoott/ScrapedDuck" target="_blank" rel="noreferrer">ScrapedDuck</a>.
       </p>

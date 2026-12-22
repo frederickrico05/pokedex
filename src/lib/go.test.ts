@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { attack, bestRank, byId, byType, evolution, findForm, isMega, multiplier, myTeam, pvp, topCounters } from './go'
+import { attack, bestRank, byId, byType, combos, evolution, findForm, isMega, multiplier, myTeam, pvp, topCounters } from './go'
 
 test('boss names resolve to the right form', () => {
   expect(findForm('Mega Skarmory')?.id).toBe('skarmory_mega')
@@ -24,4 +24,12 @@ test('own team ranks by CP × effectiveness and skips neutral picks', () => {
   const mons = [{ dex: 25, cp: 900 }, { dex: 130, cp: 2000 }, { dex: 1, cp: 4000 }]
   expect(myTeam(mons, ['fire']).map((m) => m.dex)).toEqual([130])
   expect(multiplier(['water'], ['fire'])).toBeCloseTo(1.6)
+})
+
+test('lists every combo, strongest first', () => {
+  const f = byId.get('charizard')!
+  const all = combos(f)
+  expect(all.length).toBe(f.fast.length * f.charged.length)
+  expect(all[0]).toEqual(attack(f))
+  expect(all.every((a, i) => !i || a.score <= all[i - 1].score)).toBe(true)
 })

@@ -58,7 +58,7 @@ const SpringCheck: React.FC<SpringCheckProps> = ({
   defaultChecked = false,
   onChange,
   disabled = false,
-  color = '#ffffff',
+  color = 'var(--color-dex-text)',
   fillColor = '#ffffff',
   checkColor = '#101011',
   boxSize = 28,

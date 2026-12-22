@@ -1,100 +1,143 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useId, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import {
+  Book02Icon, FireIcon, Logout01Icon, Menu01Icon, Medal01Icon,
+  Settings01Icon, Sword01Icon, Target01Icon, UserGroupIcon, UserIcon, Award01Icon,
+} from '@hugeicons/core-free-icons'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import Drawer from './components/Drawer'
+import LanguageMenu from './components/LanguageMenu'
+import ThemeToggle from './components/ThemeToggle'
 import { useSession } from './lib/auth'
+import { useT, type Key } from './lib/i18n'
 import { supabase } from './lib/supabase'
 import { Pokeball, Splash } from './Pokeball'
 
-const NAV = [
-  { to: '/', icon: '📕', label: 'Pokédex' },
-  { to: '/raids', icon: '⚔️', label: 'Raids & events' },
-  { to: '/teams', icon: '🎯', label: 'Teams & goals' },
-  { to: '/roadmap', icon: '📋', label: 'My roadmap' },
-  { to: '/pvp', icon: '🏆', label: 'PvP rankings' },
-  { to: '/leaderboard', icon: '🥇', label: 'Leaderboard' },
-  { to: '/types', icon: '🔥', label: 'Type chart' },
-  { to: '/profile', icon: '🧢', label: 'My profile & import' },
-]
-const SOURCES = [
-  ['PokéAPI', 'https://pokeapi.co', 'Species and artwork'],
-  ['PvPoke', 'https://pvpoke.com', 'GO stats and PvP rankings'],
-  ['PokeMiners', 'https://github.com/PokeMiners/game_masters', 'Raid move data'],
-  ['LeekDuck', 'https://leekduck.com', 'Raids and events'],
-  ['ScrapedDuck', 'https://github.com/bigfoott/ScrapedDuck', 'LeekDuck data feed'],
+type Item = { to: string; icon: typeof Book02Icon; label: Key }
+const GROUPS: { title: Key; items: Item[] }[] = [
+  { title: 'nav.explore', items: [
+    { to: '/', icon: Book02Icon, label: 'nav.pokedex' },
+    { to: '/types', icon: FireIcon, label: 'nav.types' },
+  ] },
+  { title: 'nav.play', items: [
+    { to: '/raids', icon: Sword01Icon, label: 'nav.raids' },
+    { to: '/pvp', icon: Medal01Icon, label: 'nav.pvp' },
+    { to: '/leaderboard', icon: Award01Icon, label: 'nav.leaderboard' },
+  ] },
+  { title: 'nav.plan', items: [
+    { to: '/teams', icon: UserGroupIcon, label: 'nav.teams' },
+    { to: '/goals', icon: Target01Icon, label: 'nav.goals' },
+  ] },
+  { title: 'nav.account', items: [
+    { to: '/profile', icon: UserIcon, label: 'nav.profile' },
+    { to: '/settings', icon: Settings01Icon, label: 'nav.settings' },
+  ] },
 ]
 
-function Drawer({ close }: { close: () => void }) {
-  const email = useSession()?.user.email
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', esc)
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', esc) }
-  }, [close])
-
+function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <motion.div className="fixed inset-0 z-30 bg-black/60" onClick={close}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.aside
-        role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto border-r-4 border-dex-red bg-dex-panel"
-        initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }}
-        transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-      >
-        <div className="flex items-center gap-3 bg-dex-red p-4">
-          <Pokeball size={40} />
-          <span className="font-display text-xs">POKÉDEX GO</span>
-          <button autoFocus onClick={close} aria-label="Close menu" className="ml-auto h-11 w-11 text-xl">✕</button>
-        </div>
-        <nav className="space-y-1 p-3">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={close}
-              className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 font-bold ${isActive ? 'bg-dex-red' : 'hover:bg-dex-dark'}`}>
-              <span aria-hidden>{n.icon}</span>{n.label}
+    <Link to="/" className="flex items-center gap-2.5">
+      <Pokeball size={30} />
+      <span className={`whitespace-nowrap font-display text-[11px] leading-none ${compact ? 'hidden sm:inline' : ''}`}>POKÉDEX GO</span>
+    </Link>
+  )
+}
+
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useT()
+  const { pathname } = useLocation()
+  // One highlight per menu: the sidebar and the drawer are both in the page, so they can't share it.
+  const pill = useId()
+  return (
+    <nav aria-label={t('nav.main')} className="space-y-5 p-3">
+      {GROUPS.map((g) => (
+        <div key={g.title}>
+          <h2 className="mb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-dex-text/45">{t(g.title)}</h2>
+          {g.items.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={onNavigate}
+              className={({ isActive }) => {
+                // The Pokédex also owns /pokemon/:id.
+                const on = n.to === '/' ? isActive || pathname.startsWith('/pokemon') : isActive
+                return `relative block rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-200 ${on ? 'text-dex-red' : 'text-dex-text/75 hover:bg-dex-text/5 hover:text-dex-text'}`
+              }}>
+              {({ isActive }) => {
+                const on = n.to === '/' ? isActive || pathname.startsWith('/pokemon') : isActive
+                return (
+                  <>
+                    {on && <motion.span layoutId={pill} aria-hidden className="absolute inset-0 rounded-xl bg-dex-red/10"
+                      transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+                    <span className="relative flex items-center gap-3"><HugeiconsIcon icon={n.icon} size={20} />{t(n.label)}</span>
+                  </>
+                )
+              }}
             </NavLink>
           ))}
-        </nav>
-        <div className="border-t border-white/10 p-4 text-sm">
-          <h2 className="mb-2 font-display text-[10px] text-dex-lens">DATA SOURCES</h2>
-          {SOURCES.map(([name, url, what]) => (
-            <a key={name} href={url} target="_blank" rel="noreferrer" className="block py-1">
-              {name} <span className="text-xs text-white/50">· {what}</span>
-            </a>
-          ))}
         </div>
-        <div className="mt-auto border-t border-white/10 p-4">
-          <p className="truncate text-xs text-white/50">{email}</p>
-          <button onClick={() => supabase?.auth.signOut()} className="mt-2 w-full rounded-xl bg-dex-dark py-3 text-sm font-bold">
-            Sign out
-          </button>
-          <p className="mt-3 text-[11px] text-white/40">A free fan project, not affiliated with Nintendo, Niantic or Scopely.</p>
-        </div>
-      </motion.aside>
-    </motion.div>
+      ))}
+    </nav>
+  )
+}
+
+function Account() {
+  const t = useT()
+  const email = useSession()?.user.email ?? ''
+  return (
+    <div className="mt-auto flex items-center gap-3 border-t border-dex-text/10 p-4">
+      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dex-red text-sm font-bold uppercase">{email[0]}</span>
+      <p className="min-w-0 flex-1 truncate text-xs text-dex-text/60">{email}</p>
+      <button onClick={() => supabase?.auth.signOut()} aria-label={t('nav.signout')} title={t('nav.signout')}
+        className="grid h-9 w-9 place-items-center rounded-lg text-dex-text/60 hover:bg-dex-text/10 hover:text-dex-text">
+        <HugeiconsIcon icon={Logout01Icon} size={18} />
+      </button>
+    </div>
+  )
+}
+
+function AppDrawer({ close }: { close: () => void }) {
+  return (
+    <Drawer close={close} brand={<Brand />}>
+      <NavList onNavigate={close} />
+      <Account />
+    </Drawer>
   )
 }
 
 export default function Layout() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  const email = useSession()?.user.email ?? ''
   const [close] = useState(() => () => setOpen(false))
   return (
     <>
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b-4 border-dex-red bg-dex-dark/95 px-3 backdrop-blur">
-        <button onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}
-          className="grid h-11 w-11 place-items-center text-2xl">☰</button>
-        <Link to="/" className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full border-[3px] border-white bg-dex-lens shadow-[0_0_12px_var(--color-dex-lens)]" />
-          <span className="font-display text-xs">POKÉDEX GO</span>
-        </Link>
-      </header>
-      {/* Fade between pages; opening a Pokémon keeps the grid mounted underneath. */}
-      <motion.div key={pathname.startsWith('/pokemon') ? '/' : pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <Suspense fallback={<Splash />}>
-          <Outlet />
-        </Suspense>
-      </motion.div>
-      <AnimatePresence>{open && <Drawer close={close} />}</AnimatePresence>
+      {/* Wide screens keep the menu on the side; phones get a drawer. */}
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col overflow-y-auto border-r border-dex-text/10 bg-dex-panel lg:flex">
+        <div className="flex h-14 items-center px-5"><Brand /></div>
+        <NavList />
+        <Account />
+      </aside>
+
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-dex-text/10 bg-dex-dark/85 px-3 backdrop-blur">
+          <button onClick={() => setOpen(true)} aria-label={t('nav.open')} aria-expanded={open}
+            className="grid h-10 w-10 place-items-center rounded-xl hover:bg-dex-text/10 lg:hidden"><HugeiconsIcon icon={Menu01Icon} size={22} /></button>
+          <div className="lg:hidden"><Brand compact /></div>
+          <div className="ml-auto flex items-center gap-1">
+            <LanguageMenu />
+            <ThemeToggle />
+            <Link to="/profile" aria-label={t('nav.profile')} title={t('nav.profile')}
+              className="grid h-9 w-9 place-items-center rounded-full bg-dex-red text-sm font-bold uppercase">{email[0]}</Link>
+          </div>
+        </header>
+        {/* Fade between pages; opening a Pokémon keeps the grid mounted underneath. */}
+        <motion.div key={pathname.startsWith('/pokemon') ? '/' : pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <Suspense fallback={<Splash />}>
+            <Outlet />
+          </Suspense>
+        </motion.div>
+      </div>
+      <AnimatePresence>{open && <AppDrawer close={close} />}</AnimatePresence>
     </>
   )
 }

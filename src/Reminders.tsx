@@ -1,29 +1,29 @@
 import { useState } from 'react'
+import { Section, primaryBtn, quietBtn } from './components/ui'
+import { useT } from './lib/i18n'
 import { notifyOn, notifySupported, setNotify } from './lib/notify'
 
 export default function Reminders() {
+  const t = useT()
   const [on, setOn] = useState(notifyOn)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const toggle = async () => {
     setBusy(true); setError('')
     try { await setNotify(!on); setOn(!on) }
-    catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong.') }
+    catch (e) { setError(e instanceof Error ? e.message : t('common.error')) }
     finally { setBusy(false) }
   }
   return (
-    <section className="rounded-2xl bg-dex-panel p-5">
-      <h2 className="font-display text-[10px] text-dex-lens">RAID NOTIFICATIONS</h2>
-      <p className="mt-2 text-sm text-white/70">Get told about an hour before new raids, raid hours and Community Days.</p>
+    <Section title={t('settings.notifications')} hint={t('notif.hint')}>
       {notifySupported() ? (
-        <button onClick={toggle} disabled={busy} aria-pressed={on}
-          className={`mt-3 w-full rounded-lg py-2 font-bold disabled:opacity-50 ${on ? 'bg-dex-dark' : 'bg-dex-red'}`}>
-          {busy ? 'Please wait…' : on ? '🔕 Turn off notifications' : '🔔 Turn on notifications'}
+        <button onClick={toggle} disabled={busy} aria-pressed={on} className={`w-full ${on ? quietBtn : primaryBtn}`}>
+          {busy ? '…' : on ? `🔕 ${t('notif.off')}` : `🔔 ${t('notif.on')}`}
         </button>
       ) : (
-        <p className="mt-2 text-sm text-white/50">This browser doesn't support them. On iPhone, add the site to your Home Screen first.</p>
+        <p className="text-sm text-dex-text/60">{t('notif.unsupported')}</p>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-red-400">{error}</p>}
-    </section>
+      {error && <p role="alert" className="mt-2 text-sm text-red-500">{error}</p>}
+    </Section>
   )
 }

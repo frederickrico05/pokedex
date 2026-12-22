@@ -1,0 +1,25 @@
+name: Refresh game data
+on:
+  schedule:
+    - cron: '0 2 * * *' # 09:00 in Jakarta
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run data:go
+      # A surprising upstream change fails here and the old data stays.
+      - run: npm test
+      - run: npm run build
+      - run: |
+          git diff --quiet src/data/go.json && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh game data' src/data/go.json
+          git push

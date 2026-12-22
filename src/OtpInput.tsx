@@ -16,7 +16,7 @@ export function OtpInput({
             <div
               key={i}
               className={`grid h-14 flex-1 place-items-center rounded-xl border-2 bg-dex-dark font-display text-lg transition ${
-                active ? 'border-dex-lens shadow-[0_0_14px_var(--color-dex-lens)]' : value[i] ? 'border-white/30' : 'border-white/10'
+                active ? 'border-dex-lens shadow-[0_0_14px_var(--color-dex-lens)]' : value[i] ? 'border-dex-text/30' : 'border-dex-text/10'
               }`}
             >
               {value[i] ? (

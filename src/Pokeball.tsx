@@ -1,13 +1,14 @@
 import { motion, useReducedMotion } from 'motion/react'
 
 export function Pokeball({ size = 96, spin = false }: { size?: number; spin?: boolean }) {
-  const still = useReducedMotion()
+  // Small logos in the header stay still; only the big hero ball bobs.
+  const still = useReducedMotion() || (size < 48 && !spin)
   return (
     <motion.div
       aria-hidden
       animate={still ? undefined : spin ? { rotate: 360 } : { y: [-6, 6, -6], rotate: [-6, 6, -6] }}
       transition={{ duration: spin ? 0.9 : 3.5, repeat: Infinity, ease: spin ? 'linear' : 'easeInOut' }}
-      className="relative rounded-full border-[5px] border-[#111] shadow-[0_10px_40px_rgba(227,53,13,0.45)]"
+      className={`relative rounded-full border-[#111] ${size < 48 ? 'border-[3px]' : 'border-[5px] shadow-[0_10px_40px_rgba(227,53,13,0.45)]'}`}
       style={{
         width: size, height: size,
         background: 'linear-gradient(#e3350d 0 46%, #111 46% 54%, #fff 54%)',

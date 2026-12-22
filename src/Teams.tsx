@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import pokemon from './data/pokemon.json'
 import { GlideSelect } from './GlideSelect'
@@ -15,25 +14,30 @@ import { raidBosses } from './lib/schedule'
 import { supabase } from './lib/supabase'
 import { TYPES } from './lib/types'
 import { useCollection } from './lib/useCollection'
+import { PageHeader, Tabs } from './components/ui'
+import BattleTeams from './BattleTeams'
+import { useT } from './lib/i18n'
 import MyBuild from './MyBuild'
+import Roadmap from './Roadmap'
 import MyTeams, { useTeams } from './MyTeams'
 import { Pick } from './Raids'
 import { TypeBadge } from './TypeBadge'
 
 const card = 'mb-4 rounded-2xl bg-dex-panel p-4'
-const heading = 'mb-3 font-display text-[10px] leading-relaxed text-dex-lens'
+const heading = 'mb-3 text-xs font-bold uppercase tracking-wider text-dex-lens'
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 const name = (dex: number) => (pokemon[dex - 1]?.name ?? '?').replace(/^./, (c) => c.toUpperCase())
 const BADGE: Record<Status, [string, string]> = {
-  have: ['✓ Have', 'text-green-400'], upgrade: ['↑ Upgrade', 'text-yellow-300'], need: ['✗ Need', 'text-red-400'],
+  have: ['✓ Have', 'text-green-600'], upgrade: ['↑ Upgrade', 'text-amber-600'], need: ['✗ Need', 'text-red-500'],
 }
-const TABS = [['goals', 'My teams'], ['plan', 'My plan'], ['grind', 'To grind'], ['tools', 'Tools']] as const
+type Tab = 'raid' | 'battle' | 'tools' | 'roadmap' | 'plan' | 'grind'
 
-export default function Teams() {
+export default function Teams({ mode }: { mode: 'teams' | 'goals' }) {
+  const t = useT()
   const uid = useSession()?.user.id
   const { data: flags } = useCollection(uid)
   const [now] = useState(() => Date.now())
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('goals')
+  const [tab, setTab] = useState<Tab>(mode === 'teams' ? 'raid' : 'roadmap')
   const [picked, setPicked] = useState('')
   const [type, setType] = useState('dragon')
   const events = useQuery({ queryKey: ['events'], queryFn: () => getFeed<GameEvent>('events'), staleTime: 15 * 60_000 })
@@ -82,30 +86,28 @@ export default function Teams() {
 
   return (
     <div className="mx-auto max-w-2xl p-4">
-      <h1 className="mb-4 border-b-4 border-dex-red pb-3 font-display text-sm">TEAMS & GOALS</h1>
-      <div role="tablist" className="mb-4 inline-flex rounded-lg bg-dex-panel p-1">
-        {TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className="relative rounded-md px-3 py-1.5 text-sm font-bold">
-            {tab === id && <motion.span layoutId="teamtab" className="absolute inset-0 rounded-md bg-dex-red" />}
-            <span className="relative">{label}</span>
-          </button>
-        ))}
-      </div>
+      <PageHeader title={t(mode === 'teams' ? 'teams.title' : 'goals.title')} sub={t(mode === 'teams' ? 'teams.sub' : 'goals.sub')} />
+      <Tabs className="mb-4" value={tab} onChange={setTab} tabs={mode === 'teams'
+        ? [['raid', t('teams.raid')], ['battle', t('teams.battle')], ['tools', t('teams.tools')]] as const
+        : [['roadmap', t('goals.roadmap')], ['plan', t('goals.plan')], ['grind', t('goals.grind')]] as const} />
 
-      {events.isError && <p className="mb-4 text-sm text-red-400">Couldn't load the raid schedule.</p>}
-      {events.isPending && <p className="mb-4 text-sm text-white/60">Loading raids…</p>}
+      {events.isError && <p className="mb-4 text-sm text-red-500">Couldn't load the raid schedule.</p>}
+      {events.isPending && <p className="mb-4 text-sm text-dex-text/60">Loading raids…</p>}
       {!owned.size && (tab === 'plan' || tab === 'grind') && (
-        <p className="mb-4 rounded-xl bg-dex-panel p-3 text-sm text-white/70">
+        <p className="mb-4 rounded-xl bg-dex-panel p-3 text-sm text-dex-text/70">
           I don't know what you own yet. Tick Pokémon in the <Link to="/" className="text-dex-lens">Pokédex</Link> or{' '}
           <Link to="/profile" className="text-dex-lens">upload your list</Link> and this fills in.
         </p>
       )}
 
-      {tab === 'goals' && !roadmap.isPending && (
+      {tab === 'battle' && !roadmap.isPending && <BattleTeams teams={teams} roadmap={roadmap.data ?? ''} />}
+
+      {tab === 'roadmap' && <Roadmap embedded />}
+
+      {tab === 'raid' && !roadmap.isPending && (
         <>
           {!goals.length && (
-            <p className="mb-3 rounded-xl bg-dex-panel p-3 text-sm text-white/70">
+            <p className="mb-3 rounded-xl bg-dex-panel p-3 text-sm text-dex-text/70">
               Build teams below, or <Link to="/roadmap" className="text-dex-lens">add your goals</Link> to fill them in.
             </p>
           )}
@@ -125,7 +127,7 @@ export default function Teams() {
                               <span className="block text-sm font-bold">{f.name}</span>
                               <span className="block text-dex-lens">{how === 'raid' ? `In raids ${when(raid!.from, raid!.to)}` : how}</span>
                             </span>
-                            {owned.has(f.dex) && <span className="shrink-0 text-xs text-green-400">✓ species owned</span>}
+                            {owned.has(f.dex) && <span className="shrink-0 text-xs text-green-600">✓ species owned</span>}
                           </li>
                         )
                       })}
@@ -145,12 +147,12 @@ export default function Teams() {
             {list.map(({ boss: b, picks }) => {
               const team = yours(b.form.types)
               return (
-                <details key={b.name} className="border-t border-white/10 py-2 first-of-type:border-0" open={!from}>
+                <details key={b.name} className="border-t border-dex-text/10 py-2 first-of-type:border-0" open={!from}>
                   <summary className="flex cursor-pointer items-center gap-3">
                     <img src={b.image} alt="" loading="lazy" className="h-12 w-12 object-contain" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-bold">{b.name}</span>
-                      <span className="block text-xs text-white/60">
+                      <span className="block text-xs text-dex-text/60">
                         {from ? `${day(b.from)} – ${day(b.to)}` : `until ${day(b.to)}`} ·{' '}
                         {picks.filter((p) => p.status === 'have').length}/6 ready
                       </span>
@@ -160,7 +162,7 @@ export default function Teams() {
                   <h3 className="mb-2 mt-3 text-sm font-bold">Your team</h3>
                   {team.length
                     ? <ul className="grid grid-cols-3 gap-2">{team}</ul>
-                    : <p className="text-xs text-white/60">Nothing you own hits this boss hard yet.</p>}
+                    : <p className="text-xs text-dex-text/60">Nothing you own hits this boss hard yet.</p>}
                   <h3 className="mb-2 mt-3 text-sm font-bold">Best team, and what's pending</h3>
                   <ul className="grid grid-cols-3 gap-2">
                     {picks.map((p) => (
@@ -168,7 +170,7 @@ export default function Teams() {
                         <img src={art(p.form.dex)} alt="" loading="lazy" className="mx-auto h-12 w-12 object-contain" />
                         <div className="break-words font-bold">{p.form.name}</div>
                         <div className={BADGE[p.status][1]}>{BADGE[p.status][0]}</div>
-                        <div className="text-white/50">{moveName(p.charged)}</div>
+                        <div className="text-dex-text/50">{moveName(p.charged)}</div>
                       </li>
                     ))}
                   </ul>
@@ -189,12 +191,12 @@ export default function Teams() {
                 const how = howToGet(g.form, raid, name)
                 return (
                   <li key={g.form.id} className="flex items-center gap-3 rounded-lg bg-dex-dark p-2">
-                    <span className="w-5 shrink-0 text-center font-display text-[10px] text-white/50">{i + 1}</span>
+                    <span className="w-5 shrink-0 text-center text-xs font-semibold text-dex-text/50">{i + 1}</span>
                     <img src={art(g.form.dex)} alt="" loading="lazy" className="h-12 w-12 object-contain" />
                     <div className="min-w-0 flex-1 text-xs">
                       <div className="text-sm font-bold">{g.form.name}</div>
                       <div className="text-dex-lens">{how === 'raid' ? `In raids ${when(raid!.from, raid!.to)}` : how}</div>
-                      <div className="text-white/60">
+                      <div className="text-dex-text/60">
                         Helps vs {g.bosses.slice(0, 3).join(', ')}{g.bosses.length > 3 ? ` +${g.bosses.length - 3}` : ''} · first needed {when(g.first)}
                       </div>
                     </div>
@@ -202,7 +204,7 @@ export default function Teams() {
                 )
               })}
             </ol>
-            {!grind.length && <p className="text-sm text-white/60">You have everything recommended for the announced raids.</p>}
+            {!grind.length && <p className="text-sm text-dex-text/60">You have everything recommended for the announced raids.</p>}
           </section>
 
           <section className={card}>
@@ -212,8 +214,8 @@ export default function Teams() {
                 <li key={`${g.name}|${g.from}`} className="flex items-center gap-3 rounded-lg bg-dex-dark p-2">
                   <img src={g.image} alt="" loading="lazy" className="h-12 w-12 object-contain" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold">{g.name} {owned.has(g.form.dex) && <span className="text-xs text-green-400">✓</span>}</div>
-                    <div className="text-xs text-white/60">#{g.rank} <span className="capitalize">{g.type}</span> attacker</div>
+                    <div className="text-sm font-bold">{g.name} {owned.has(g.form.dex) && <span className="text-xs text-green-600">✓</span>}</div>
+                    <div className="text-xs text-dex-text/60">#{g.rank} <span className="capitalize">{g.type}</span> attacker</div>
                   </div>
                   <span className="shrink-0 text-xs text-dex-lens">{when(g.from, g.to)}</span>
                 </li>
@@ -244,7 +246,7 @@ export default function Teams() {
         </>
       )}
 
-      <p className="text-center text-[11px] text-white/40">
+      <p className="text-center text-[11px] text-dex-text/40">
         Estimates from Pokémon GO stats and moves. They ignore dodging and weather.
         Raid data: <a className="underline" href="https://leekduck.com" target="_blank" rel="noreferrer">LeekDuck.com</a> via ScrapedDuck.
       </p>

@@ -25,7 +25,7 @@ export default function MyBuild({ boss }: { boss?: Form }) {
 
   return (
     <section className="mb-4 rounded-2xl bg-dex-panel p-4">
-      <h2 className="mb-3 font-display text-[10px] text-dex-lens">BUILD YOUR OWN TEAM ({team.length}/6)</h2>
+      <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-dex-lens">BUILD YOUR OWN TEAM ({team.length}/6)</h2>
       {team.length < 6 && (
         <input list="forms" value={text} onChange={(e) => type(e.target.value)} placeholder="Add a Pokémon…"
           aria-label="Add a Pokémon to your team"
@@ -42,19 +42,19 @@ export default function MyBuild({ boss }: { boss?: Form }) {
               <div className="min-w-0 flex-1">
                 <div className="truncate font-bold">{f.name}</div>
                 {boss && (
-                  <div className={hit > 1 ? 'text-green-400' : taken > 1 ? 'text-red-400' : 'text-white/50'}>
+                  <div className={hit > 1 ? 'text-green-600' : taken > 1 ? 'text-red-500' : 'text-dex-text/50'}>
                     hits {+hit.toFixed(2)}× · takes {+taken.toFixed(2)}×
                   </div>
                 )}
               </div>
               <button onClick={() => setIds(ids.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}
-                className="h-9 w-9 text-white/60">✕</button>
+                className="h-9 w-9 text-dex-text/60">✕</button>
             </li>
           )
         })}
       </ul>
       {!!holes.length && (
-        <div className="mt-3 flex flex-wrap items-center gap-1 text-xs text-white/60">
+        <div className="mt-3 flex flex-wrap items-center gap-1 text-xs text-dex-text/60">
           Shared weaknesses: {holes.map((t) => <TypeBadge key={t} t={t} />)}
         </div>
       )}

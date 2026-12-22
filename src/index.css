@@ -1,23 +1,46 @@
 @import "tailwindcss";
 
+/* Light is the default; the dark values below replace these when <html data-theme="dark">. */
 @theme {
   --color-dex-red: #e3350d;
+  --color-dex-dark: #f1f4fa;
+  --color-dex-panel: #ffffff;
+  --color-dex-lens: #0b6fc2;
+  --color-dex-text: #151a2e;
+  --font-display: "Press Start 2P", ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
   --color-dex-dark: #0f1220;
   --color-dex-panel: #1a1f36;
   --color-dex-lens: #3fa9f5;
-  --font-display: "Press Start 2P", ui-monospace, monospace;
+  --color-dex-text: #e8ecff;
 }
 
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
-  color-scheme: dark;
   margin: 0;
   background: var(--color-dex-dark);
-  color: #e8ecff;
+  color: var(--color-dex-text);
   font-family: system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* Text on the brand red is always white, whatever the theme. */
+.bg-dex-red { color: #fff; }
+
+/* In light mode, panels get a hairline and a soft shadow instead of relying on contrast. */
+:root:not([data-theme="dark"]) .bg-dex-panel {
+  box-shadow: 0 0 0 1px rgb(21 26 46 / 0.06), 0 1px 3px rgb(21 26 46 / 0.06);
+}
+
+:focus-visible { outline: 2px solid var(--color-dex-lens); outline-offset: 2px; }
 
 .card { content-visibility: auto; contain-intrinsic-size: 220px; }
